@@ -6,19 +6,19 @@ This table records each data field, its units, dimensions, and provenance. `TBD`
 
 | Item | Convention | Status |
 |---|---|---|
-| Time unit | Seconds (`s`) in derived arrays | Proposed; Members 3, 4, and 5 confirm |
-| Space unit | Millimetres (`mm`) for the PDE domain | Proposed; Member 3 confirms |
+| Time unit | Seconds (`s`) in derived arrays | Implemented in model and forward interfaces |
+| Space unit | Millimetres (`mm`) for the PDE domain | Implemented in model and forward interfaces |
 | State `u(x,t)` | Dimensionless normalized excitation state | Per plan |
-| Array layout | `(time, space)` for fields; `(time, channel)` for sensor data | Proposed; confirm at interface freeze |
+| Array layout | `u[t,y,x]` in 2D; `(time, channel)` for sensor data | Implemented; see `docs/interface_note_forward.md` |
 | Missing values | `NaN`; never silently dropped; exclusions logged with reason | Per plan |
-| Provenance | Every saved array carries source ID, version, and processing configuration | Per plan |
+| Provenance | Store source/version/configuration with derived arrays and run metadata | Partially implemented; several tracked `.npz` assets lack full build hashes/configuration |
 
 ## 2. Source S1: RepOD rat CSD recordings (Owner: Member 2)
 
 | Field | Meaning | Unit | Dimensions | Sampling rate | Provenance | Status |
 |---|---|---|---|---|---|---|
-| DC potential channels | Cortical DC potential during CSD | ADC volts ($\pm 5\text{ V}$, $0.0001526\text{ V/bit}$ before gain; normalize per animal) | 1 site (M1, right side) | $10{,}000\text{ Hz}$ (`CSD-DC`) | S1 file header and Pomierny et al. (2025) | Verified for `26032024_Z_R4.smr` |
-| Laser Doppler channel | Capillary blood-flow measurement | ADC volts (flux in arbitrary units per paper) | 1 probe ($250\text{--}300\ \mu\text{m}$ rostral to DC) | $1{,}000\text{ Hz}$ (`doppler`) | S1 file header and Pomierny et al. (2025) | Verified for `26032024_Z_R4.smr` |
+| DC potential channels | Cortical DC potential during CSD | ADC volts ($\pm 5\text{ V}$, $0.0001526\text{ V/bit}$ before gain; normalize per animal) | 1 site (M1, right side) | $10{,}000\text{ Hz}$ (`CSD-DC`) | S1 file header and Pomierny et al. (2025) | Historical verification recorded; original `.smr` is not in this checkout |
+| Laser Doppler channel | Capillary blood-flow measurement | ADC volts (flux in arbitrary units per paper) | 1 probe ($250\text{--}300\ \mu\text{m}$ rostral to DC) | $1{,}000\text{ Hz}$ (`doppler`) | S1 file header and Pomierny et al. (2025) | Historical verification recorded; original `.smr` is not in this checkout |
 | Electrode layout | Recording positions on cortex | AP coordinates in mm (visual to M1 $\sim 6.5\text{ mm}$) | 1D spatial points | n/a | Paper methods | Partially verified (AP distance clear, DV/ML garbled in paper) |
 | Group label | Saline or zolpidem | Categorical | Per file ($n=6$ per group, 12 files total) | n/a | File name / RepOD description | Known from page (2 unreviewed files mapped to saline R2 & R6) |
 | KCl application schedule / event times | CSD induction schedule and recorded event times | Schedule reported as every 15 min; actual times typed at $1174, 2089, 3010, 3913, 4780, 5698, 6561, 7362\text{ s}$ | Event timestamps | n/a | Repository description / paper; confirm actual file timing (S1 Keyboard channel) | Verified for `26032024_Z_R4.smr` (typed ASCII key codes; markers don't align precisely with wave arrivals) |
@@ -30,7 +30,7 @@ Known from the repository description: Spike2 format (`.smr` / `.smrx`), rat rec
 
 | Field | Meaning | Unit | Dimensions | Sampling rate | Provenance | Status |
 |---|---|---|---|---|---|---|
-| EEG channels | Scalp potential, 10-20 montage | TBD; read from each EDF header | `(samples, approximately 23 channels)` | 256 Hz | PhysioNet record and EDF header | Rate / typical count known; units per file TBD |
+| EEG channels | Scalp potential, 10-20 montage, converted to bipolar pairs | Volts in the EDF reader; stored as volts | Noise array `[3 files, 21 bipolar channels, 1740 samples]` | 256 Hz raw; 0.5 Hz stored | PhysioNet record and processed `data/derived/noise_2s.npz` | Processed array present; original EDFs and run-level checksums are external |
 | Resolution | ADC bit depth | bits | n/a | n/a | PhysioNet record | 16-bit |
 | Dummy channels | Placeholder channels named `-` | n/a | Up to 5 per file | n/a | EDF header / PhysioNet description | Drop and record each drop |
 | Channel names / montage | Electrode names and pairs | n/a | Per case | n/a | `chbNN-summary.txt` | TBD per selected case |
@@ -60,6 +60,6 @@ The MNE tutorial warns against over-interpreting source locations when an indivi
 | `epsilon(t)` | Background/noise from CHB-MIT segments | Same as `y` | `(n_t, n_channels)` | Member 4 | Member 5 | TBD |
 | Reconstruction | Estimated hidden state `u` | Dimensionless | `(n_t, n_x)` | Member 5 | Downstream analysis | TBD |
 
-## Open interface question: 1D PDE grid to cortical sources
+## Current PDE-to-source interface and open provenance
 
-The PDE is one-dimensional in space, while the head model's sources lie on a cortical surface. Members 3 and 4 must agree and document how the 1D grid maps to source positions before the interface is frozen. Record the mapping rule, units, coordinate transforms, source orientation convention, and resulting array shapes. Until then, do not assume that `H` directly accepts the PDE grid.
+The configured production field is 2D and stored as `u[t,y,x]`. The tracked sparse area map `A_matrix.npz` maps the flattened PDE grid (x varies fastest) to 73 patch sources; `H_bip.npz` maps those sources to 21 bipolar channels. The composed observation is `scale * H_bip @ (A @ u_flat) + noise`. The default wave is uniform along y, so it does not test recovery of non-planar structure. See `docs/interface_note_forward.md` for units and shapes. The source-space rebuild still needs a recorded MNE/template version, input checksums, and template-data license confirmation.

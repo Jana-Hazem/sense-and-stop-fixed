@@ -1,0 +1,39 @@
+{
+  "experiment": "E5 hypothetical numerical control",
+  "claim_scope": "synthetic PDE only; not clinical or biological efficacy",
+  "quick_smoke_run": true,
+  "quick_uses_1d_equivalent": true,
+  "reconstruction_file": "outputs/inverse/latest/reconstruction.npz",
+  "event_estimate_file": "outputs/inverse/latest/event_estimate.json",
+  "master_config": "configs/config.yaml",
+  "control_config": "configs/control.yaml",
+  "model_config": "configs/model_default.yaml",
+  "arrival_source": "inverse event estimate",
+  "estimated_arrival_s": 341.1623844691692,
+  "trigger_s": 331.1623844691692,
+  "target_x_mm": 18.0,
+  "target_y_mm": 10.0,
+  "target_suppression_pct": 70.0,
+  "selection_rule": "minimum energy among candidates meeting target suppression",
+  "selected_candidate": {
+    "active_samples_baseline_after_trigger": 713,
+    "active_samples_controlled_after_trigger": 12,
+    "suppression_pct_after_trigger": 98.31697054698458,
+    "peak_reduction_pct_after_trigger": 5.193055429914672,
+    "active_samples_baseline_after_control": 680,
+    "active_samples_controlled_after_control": 0,
+    "rebound_ratio_after_control": 0.0,
+    "g0": 0.5,
+    "duration_s": 10.0,
+    "energy_proxy_g2_mm2_s": 3.915186232170727,
+    "target_met": true
+  },
+  "selected_control": {
+    "g0": 0.5,
+    "duration_s": 10.0,
+    "sigma_r_mm": 2.0,
+    "t0_s": 331.1623844691692
+  },
+  "n_candidates": 4,
+  "created_utc": "20261119T221419Z"
+}

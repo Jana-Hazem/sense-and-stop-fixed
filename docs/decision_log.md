@@ -58,3 +58,11 @@ No document, code, or commit message claims diagnosis, detection, or treatment o
 - Not verified: FT9/FT10 rows, the u-to-volts scale, S3 data license.
 - Remaining open (Member 3): grid spacing wording (0.1 mm default vs 0.096 mm in the work summary).
 - Status: proposed; files for Member 5 are shared outside the repository.
+
+## D7: Repository interfaces and experiment evidence (2026-11-19)
+
+- Current source-of-truth settings are `configs/config.yaml`, `configs/model_default.yaml`, and `configs/control.yaml`; the archived legacy master config is under `docs/archive/` and is not used by the pipeline.
+- Small synthetic assets in `data/derived/` are tracked inputs. Original EEG and Spike2 recordings remain external/ignored. Their checksums and full regeneration provenance are still open.
+- `run_pipeline.py` uses the shared forward-operator loader and invokes the configurable E4/E5 runners. E4/E5 implementations do not establish scientific efficacy until their outputs are run, inspected and recorded.
+- E5 uses an inverse-fit arrival estimate to set a retrospective trigger. Its search selects the lowest integrated `g^2` proxy among candidates meeting the configured active-area suppression threshold; when none meet the threshold it reports the best suppression found. This is a dimensionless numerical cost proxy, not intervention energy in physical units.
+- E6 remains pending: a clean checkout and environment have not yet been run and recorded.

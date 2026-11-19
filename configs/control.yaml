@@ -1,0 +1,23 @@
+# E5 numerical intervention study. All quantities are hypothetical and nonclinical.
+output:
+  dir: results/E5_control/runs
+  quick_dir: results/E5_control/quick_smoke
+
+target:
+  x_mm: 18.0
+  y_mm: 10.0
+  lead_time_s: 10.0
+  fallback_arrival_s: 350.0
+
+control:
+  sigma_r_mm: 2.0
+  g0_values: [0.5, 3.0]
+  duration_s_values: [10.0, 40.0]
+  target_suppression_pct: 70.0
+  active_threshold: 0.3
+  quick_grid_size: 2
+
+search:
+  # Among candidates meeting the active-area target, choose minimum integral(g^2).
+  # If none meet it, report the highest suppression and label the target unmet.
+  objective: minimum_energy_subject_to_suppression

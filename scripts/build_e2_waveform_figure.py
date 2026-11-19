@@ -24,6 +24,7 @@ The script:
 import argparse
 import csv
 import re
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -41,10 +42,10 @@ from matplotlib.patches import Patch
 # 1. PROJECT CONFIGURATION
 # ============================================================
 
-ROOT = Path(r"D:\sense-and-stop-data").resolve()
-
-RAW_DIR = ROOT / "raw" / "S1-repod-csd"
-DATA_DIR = ROOT / "results" / "E2_rat_comparison" / "data"
+ROOT = Path(__file__).resolve().parents[1]
+RAW_DIR = ROOT / "data" / "raw" / "S1-repod-csd"
+DATA_DIR = ROOT / "data" / "s1_waves"
+META_DIR = ROOT / "outputs" / "CSD_results"
 FIG_DIR = ROOT / "results" / "E2_rat_comparison" / "figures"
 DOCS_DIR = ROOT / "docs"
 REPORTS_DIR = ROOT / "reports"
@@ -142,7 +143,7 @@ def validate_paths():
 # ============================================================
 
 def find_one(folder, pattern):
-    hits = sorted(folder.glob(pattern))
+    hits = sorted(folder.rglob(pattern))
 
     if len(hits) != 1:
         raise FileNotFoundError(
@@ -753,6 +754,7 @@ All three anesthetized rats received zolpidem during the recording; cortical spr
 def update_figure_index(path, rel_script, rel_data):
     default = [
         "figure_id",
+        "experiment",
         "description",
         "script",
         "data_file",
@@ -781,6 +783,7 @@ def update_figure_index(path, rel_script, rel_data):
 
     new = {
         "figure_id": "E2_waveforms",
+        "experiment": "E2",
         "description": (
             "Full recordings (DC and Doppler) of rats "
             "R4, R5, R6 with markers, excluded intervals "
@@ -792,7 +795,7 @@ def update_figure_index(path, rel_script, rel_data):
         "seed": "n/a (no randomness)",
         "commit": old.get("commit", ""),
         "owner": old.get("owner") or "Member 2",
-        "status": old.get("status") or "draft"
+        "status": old.get("status") or "saved; regeneration requires local raw recordings"
     }
 
     rows = [
@@ -825,29 +828,43 @@ def update_figure_index(path, rel_script, rel_data):
 def main():
     # IMPORTANT: global declarations must come before ROOT is used
     # anywhere inside this function.
-    global ROOT, RAW_DIR, DATA_DIR
+    global ROOT, RAW_DIR, DATA_DIR, META_DIR
     global FIG_DIR, DOCS_DIR, REPORTS_DIR
 
     parser = argparse.ArgumentParser(
         description="Build E2 rat waveform figure"
     )
 
-    parser.add_argument(
-        "--root",
-        default=str(ROOT),
-        help="Repository root directory"
-    )
+    parser.add_argument("--root", default=str(ROOT), help="Repository root directory")
+    parser.add_argument("--raw-dir", help="Override the folder containing the original .smr files")
+    parser.add_argument("--metadata-dir", help="Override the folder containing summaries and exclusions")
 
     # Normal VS Code / PowerShell execution.
     args = parser.parse_args()
 
     ROOT = Path(args.root).resolve()
 
-    RAW_DIR = ROOT / "raw" / "S1-repod-csd"
-    DATA_DIR = ROOT / "results" / "E2_rat_comparison" / "data"
+    RAW_DIR = Path(args.raw_dir).resolve() if args.raw_dir else ROOT / "data" / "raw" / "S1-repod-csd"
+    DATA_DIR = ROOT / "data" / "s1_waves"
+    META_DIR = Path(args.metadata_dir).resolve() if args.metadata_dir else ROOT / "outputs" / "CSD_results"
     FIG_DIR = ROOT / "results" / "E2_rat_comparison" / "figures"
     DOCS_DIR = ROOT / "docs"
     REPORTS_DIR = ROOT / "reports"
+
+    # The tracked archive contains the processed marker/exclusion metadata.
+    # Extract only these small text files when the local convenience copy is absent.
+    archive = ROOT / "outputs" / "CSD_results.zip"
+    if not META_DIR.exists() and archive.is_file():
+        META_DIR.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(archive) as zf:
+            for member in zf.infolist():
+                rel = Path(member.filename)
+                if rel.is_absolute() or ".." in rel.parts:
+                    continue
+                if rel.name.endswith(("_summary.txt", "_exclusions.csv")):
+                    target = META_DIR / rel
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(zf.read(member))
 
     # Validate folders
     print("\n" + "=" * 60)
@@ -875,11 +892,11 @@ def main():
         )
 
         markers, unknown = load_markers(
-            find_one(DATA_DIR, f"*{rat}*_summary.txt")
+            find_one(META_DIR, f"*{rat}*_summary.txt")
         )
 
         exclusions = load_exclusions(
-            find_one(DATA_DIR, f"*{rat}*_exclusions.csv")
+            find_one(META_DIR, f"*{rat}*_exclusions.csv")
         )
 
         if unknown:
@@ -1085,8 +1102,8 @@ def main():
     update_figure_index(
         index_path,
         "scripts/build_e2_waveform_figure.py",
-        "raw/S1-repod-csd/*.smr; "
-        "results/E2_rat_comparison/data/*_waves.csv; "
+        "data/raw/S1-repod-csd/*.smr; "
+        "data/s1_waves/*_waves.csv; outputs/CSD_results/*; "
         "docs/s1_wave_selection.csv"
     )
 

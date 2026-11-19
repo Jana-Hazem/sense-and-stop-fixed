@@ -1,256 +1,267 @@
-"""Member 5 v2: Tikhonov (Method A) + travelling-pulse (Method B), first 60 s removed,
-noisy channels optionally dropped, coarse 0.3 mm solver grid, drift stress test, and plots.
-Computational study, not clinical."""
-import sys, json
+"""Reproducible synthetic inversion experiment (E4).
+
+The input data are synthetic sensors generated from the saved PDE field and
+the recorded noise windows. This is an algorithm experiment, not a clinical
+or biological CSD reconstruction.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import sys
+from datetime import datetime, timezone
 from pathlib import Path
+
 import numpy as np
-import scipy.sparse as sp
-from scipy.sparse import load_npz
-from scipy.sparse.linalg import lsmr
-from scipy.linalg import cholesky, solve_triangular
 from scipy.optimize import least_squares
-import matplotlib
 
-# ------------------ EDIT THIS ------------------
-DATA = Path(r"D:\CUFE\PDE\Sense And Stop\src\data")
-DROP = ("P8-O2", "P4-O2")          # set to () to keep all 21 channels
-SHOW = True                        # True: also open the figures on screen; False: only save PNGs
-# -----------------------------------------------
-if not SHOW:
-    matplotlib.use("Agg")
-import matplotlib.pyplot as plt
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-OUT = Path("outputs"); OUT.mkdir(exist_ok=True)
-sys.path.insert(0, str(DATA))
-from sensors import make_sensors
+from src.forward.io import load_A
 
-NT, NY, NX = 271, 201, 301
-DT, DX, DXC = 2.0, 0.1, 0.3
-SCALES = (1e-9, 1e-8, 1e-7)
-T_CUT, X_MAX = 60.0, 25.0
-SEED, RIDGE = 123, 1e-4
-LAMS = np.geomspace(1e-1, 1e4, 11)
-DRIFTS_UV = (0.0, 0.5, 2.0, 5.0)    # total drift over 540 s, per channel, random sign
-LB = np.array([-10.0, 0.02, 0.4]); UB = np.array([10.0, 0.20, 4.0])
-TRUE_SPEED = 2.6                    # mm/min (Member 3 default)
 
-# ---------- load ----------
-H = np.load(DATA / "H_bip.npz", allow_pickle=True)["H_bip"]
-A = load_npz(DATA / "A_matrix.npz").tocsr()
-noise_V = np.load(DATA / "noise_2s.npz", allow_pickle=True)["noise_V"]
-cov = np.load(DATA / "noise_cov.npz", allow_pickle=True)
-names = [str(c) for c in cov["channels"]]
-keep = np.array([n not in DROP for n in names])
-kept_names = [n for n in names if n not in DROP]
-print("channels kept:", keep.sum(), "| dropped:", [n for n in names if n in DROP])
-C = (cov["C"] * 1e12)[np.ix_(keep, keep)]                              # uV^2
-u = np.load(DATA / "u_2d_default.npy").astype(np.float64)              # [t, y, x]
-t = np.arange(NT) * DT; x = np.arange(NX) * DX
-truth = u[:, 0, :]                                                     # wave is uniform in y
-G1_unit = A.T.dot(H.T).reshape(NY, NX, -1).sum(axis=0)[:, keep]       # [NX, m]
-m = int(keep.sum())
-L = cholesky(C + 1e-3 * np.mean(np.diag(C)) * np.eye(m), lower=True)
-Linv = solve_triangular(L, np.eye(m), lower=True)
+def _read_config(path):
+    import yaml
+    with open(path, encoding="utf-8") as f:
+        return yaml.safe_load(f)
 
-ti = t >= T_CUT; tt = t[ti]; nt2 = len(tt)
-xc = np.arange(0, 30.0 + 1e-9, DXC); nc = len(xc)
-P = np.column_stack([np.interp(x, xc, e) for e in np.eye(nc)])        # coarse -> fine interpolation [NX, nc]
 
-def front_pos(rec):
-    return x[rec.argmax(1)]
+def _profile_metrics(rec, truth, x, t, cut_s):
+    cut = t >= cut_s
+    fronts_rec = x[np.argmax(rec, axis=1)]
+    fronts_true = x[np.argmax(truth, axis=1)]
+    valid = cut & (fronts_true < 0.95 * x[-1])
+    speed = float(np.polyfit(t[valid], fronts_rec[valid], 1)[0] * 60) if valid.sum() >= 2 else float("nan")
+    front_mae = float(np.mean(np.abs(fronts_rec[valid] - fronts_true[valid]))) if valid.any() else float("nan")
+    rel_l2 = float(np.linalg.norm((rec - truth)[cut]) / max(np.linalg.norm(truth[cut]), 1e-12))
+    return rel_l2, front_mae, speed
 
-def front_err(rec, lo, hi):
-    pk_t = front_pos(truth); pk_r = front_pos(rec)
-    mk = (t >= lo) & (t < hi) & (pk_t <= 24.0)
-    return float(np.mean(np.abs(pk_r - pk_t)[mk])) if mk.any() else float("nan")
 
-def scores(rec):
-    xi = x <= X_MAX
-    rel = np.linalg.norm((rec - truth)[ti][:, xi]) / np.linalg.norm(truth[ti][:, xi])
-    return float(rel), front_err(rec, 60, 300), front_err(rec, 300, 541)
+def run(data_dir, out_dir, config_path, quick=False, target_x_override=None):
+    cfg = _read_config(config_path)
+    files = cfg["forward"]["files"]
+    D = Path(data_dir).resolve()
+    generated_dir = Path(cfg["paths"].get("generated_dir", "outputs/generated"))
+    if not generated_dir.is_absolute():
+        generated_dir = ROOT / generated_dir
+    forward_output_dir = Path(cfg["forward"].get("output_dir", "outputs/forward"))
+    if not forward_output_dir.is_absolute():
+        forward_output_dir = ROOT / forward_output_dir
+    base = Path(out_dir).resolve()
+    base.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    run_dir = base / f"run_{stamp}"
+    run_dir.mkdir(parents=True)
 
-# ---------- Method A: Tikhonov on coarse grid, t >= 60 s only ----------
-def d1(n):
-    return sp.diags([-np.ones(n - 1), np.ones(n - 1)], [0, 1], shape=(n - 1, n)).tocsr()
-Dx = sp.kron(sp.identity(nt2), d1(nc)).tocsr()
-Dt = sp.kron(d1(nt2), sp.identity(nc)).tocsr()
-Id = sp.identity(nt2 * nc).tocsr()
-nreg = Dx.shape[0] + Dt.shape[0] + Id.shape[0]
+    patch = np.load(D / files["patch"], allow_pickle=True)
+    field_path = generated_dir / files["u_default"]
+    field = np.load(field_path).astype(float)
+    if field.ndim != 3:
+        raise ValueError(f"Expected u[t,y,x] in {D / files['u_default']}; got {field.shape}")
+    nt, ny, nx = field.shape
+    dx = float(patch["dx_mm"])
+    dy = float(patch["dx_mm"])
+    x = np.arange(nx) * dx
+    model_cfg_path = Path(cfg["paths"]["model_config"])
+    if not model_cfg_path.is_absolute():
+        model_cfg_path = Path(config_path).resolve().parent.parent / model_cfg_path
+    model_cfg = _read_config(model_cfg_path)
+    t = np.arange(nt) * float(model_cfg.get("time", {}).get("output_dt", 2.0))
+    noise_file = np.load(D / files["noise"], allow_pickle=True)
+    dt = float(noise_file["dt_s"])
+    if not np.allclose(np.diff(t), dt):
+        raise ValueError("PDE output interval does not match noise_2s.npz dt_s")
 
-def fit_A(Yuv, Gw):
-    M = solve_triangular(L, (P.T @ Gw).T, lower=True)                  # [m, nc]
-    Ab = sp.kron(sp.identity(nt2), sp.csr_matrix(M)).tocsr()
-    b = np.concatenate([solve_triangular(L, Yuv[ti].T, lower=True).T.ravel(), np.zeros(nreg)])
-    best = None
-    for lam in LAMS:                                                   # ascending: keeps largest lam with rms <= 1
-        Ast = sp.vstack([Ab, np.sqrt(lam) * Dx, np.sqrt(lam) * Dt, np.sqrt(RIDGE) * Id]).tocsr()
-        xs = lsmr(Ast, b, atol=1e-8, btol=1e-8, maxiter=3000)[0]
-        rms = np.sqrt(np.mean((Ab @ xs - b[:Ab.shape[0]]) ** 2))
-        if best is None or rms <= 1.0:
-            best = (lam, xs, rms)
-    lam, xs, rms = best
-    rec = np.zeros((NT, NX)); rec[ti] = (P @ xs.reshape(nt2, nc).T).T   # no clipping
-    return rec, lam, rms
+    A = load_A(D / files["A"])
+    h_path = D / files["H_bip"]
+    hz = np.load(h_path, allow_pickle=True)
+    if "H_bip" not in hz.files:
+        raise ValueError(f"The configured bipolar operator {h_path} has no H_bip array")
+    H = np.asarray(hz["H_bip"], dtype=float)
+    h_channels = [str(c) for c in hz["channels"]]
+    G = (H @ A).reshape(H.shape[0], ny, nx).sum(axis=1)
 
-# ---------- Method B: travelling pulse on coarse grid, optional per-channel drift nuisance ----------
-def fit_B(Yuv, Gw, nuis):
-    yw = solve_triangular(L, Yuv[ti].T, lower=True)                    # [m, nt2]
-    ttc = tt - tt.mean()
-    D = [np.outer(Linv[:, i], ttc).ravel() for i in range(m)] if nuis else []
-    def design(th):
-        sc = np.exp(-0.5 * ((xc[None, :] - th[0] - th[1] * tt[:, None]) / th[2]) ** 2)
-        f = solve_triangular(L, ((sc @ P.T) @ Gw).T, lower=True)
-        X = np.column_stack([f.ravel()] + D)
-        coef = np.linalg.lstsq(X, yw.ravel(), rcond=None)[0]
-        return X, coef
-    def resid(th):
-        X, coef = design(th)
-        return yw.ravel() - X @ coef
-    best = None
-    for x0 in (0.0, 3.0):
-        for c in (0.03, 0.0433, 0.08, 0.12):
-            for s in (0.8, 1.5):
-                try:
-                    r = least_squares(resid, [x0, c, s], bounds=(LB, UB), x_scale=[1, .02, .5])
-                except Exception:
-                    continue
-                if best is None or r.cost < best.cost:
-                    best = r
-    th = best.x; a = design(th)[1][0]
-    sc = np.exp(-0.5 * ((xc[None, :] - th[0] - th[1] * t[:, None]) / th[2]) ** 2)
-    rec = a * (sc @ P.T)
-    return rec, th, a, float(np.sqrt(2 * best.cost / yw.size))
+    noise_channels = [str(c) for c in noise_file["channels"]]
+    h_lookup = {c: i for i, c in enumerate(h_channels)}
+    keep = [i for i, c in enumerate(noise_channels) if c in h_lookup]
+    if not keep:
+        raise ValueError("No noise channel has a matching forward-operator row")
+    channel_names = [noise_channels[i] for i in keep]
+    G = G[[h_lookup[c] for c in channel_names]]
+    noise = np.asarray(noise_file["noise_V"], dtype=float)[:, keep]
+    noise_sd = np.maximum(noise.std(axis=(0, 2)), 1e-12)
 
-# ---------- run ----------
-rng = np.random.default_rng(SEED)
-res, recA, recB, recB_drift = {}, {}, {}, {}
-sens = {}                                                              # sensor data kept for plotting
-print("true: x0=2.0, c=2.6 mm/min")
-for scale in SCALES:
-    Y, clean = make_sensors(u, H, A, scale, noise_V, rng)
-    Y = (Y * 1e6)[:, keep]; clean_uV = (clean * 1e6)[:, keep]
-    Gw = G1_unit * scale * 1e6
-    sens[scale] = (Y.copy(), clean_uV.copy())
-    rA, lam, rmsA = fit_A(Y, Gw)
-    recA[scale] = rA
-    sA = scores(rA)
-    print("\nscale %.0e | A (Tikhonov): lam %.3g rms %.2f relL2 %.3f front err early %.2f late %.2f mm"
-          % ((scale, lam, rmsA) + sA))
-    res[f"{scale:.0e}"] = {"A": dict(lam=float(lam), rms=float(rmsA), relL2=sA[0],
-                                     front_early=sA[1], front_late=sA[2]), "B": []}
-    drift_dir = rng.uniform(-1, 1, size=m)
-    for dv in DRIFTS_UV:
-        Yd = Y + dv * drift_dir[None, :] * (t[:, None] / t[-1])        # slow linear drift
-        for nuis in (False, True):
-            rec, th, a, rms = fit_B(Yd, Gw, nuis)
-            s = scores(rec)
-            if dv == 0.0 and not nuis:
-                recB[scale] = rec
-            recB_drift[(scale, dv, nuis)] = rec
-            print("  B drift %.1f uV nuisance=%-5s | x0 %.2f c %.2f mm/min sigma %.2f a %.2f | rms %.2f | "
-                  "relL2 %.3f | front err early %.2f late %.2f mm"
-                  % (dv, nuis, th[0], th[1] * 60, th[2], a, rms, s[0], s[1], s[2]))
-            res[f"{scale:.0e}"]["B"].append(dict(
-                drift_uV=dv, nuisance=nuis, x0=float(th[0]), c_mm_min=float(th[1] * 60),
-                sigma=float(th[2]), amp=float(a), rms=rms, relL2=s[0], front_early=s[1], front_late=s[2]))
+    inv = cfg.get("inverse", {})
+    cut_s = float(inv.get("fit_start_s", 60.0))
+    dx_inv = float(inv.get("dx_inv_mm", 0.3))
+    ridge = float(inv.get("ridge", 1e-3))
+    x_inv = np.arange(0.0, x[-1] + 1e-9, dx_inv)
+    # Linear interpolation matrix from coarse unknowns to the forward grid.
+    P = np.zeros((nx, len(x_inv)))
+    for i, xi in enumerate(x):
+        # side='right' keeps grid points that exactly equal a coarse node at that node.
+        j = int(np.clip(np.searchsorted(x_inv, xi, side="right"), 1, len(x_inv) - 1))
+        f = (xi - x_inv[j - 1]) / (x_inv[j] - x_inv[j - 1])
+        P[i, j - 1], P[i, j] = 1.0 - f, f
+    Gc = G @ P
+    Gw = Gc / noise_sd[:, None]
+    L = np.diff(np.eye(len(x_inv)), n=2, axis=0)
+    normal = Gw.T @ Gw + ridge * (L.T @ L) + 1e-8 * np.eye(len(x_inv))
 
-json.dump(dict(dropped=list(DROP), dx_inv=DXC, t_cut=T_CUT, results=res),
-          open(OUT / "member5_v2_results.json", "w"), indent=1)
-print("\nsaved outputs/member5_v2_results.json")
+    scales = [float(s) for s in cfg["forward"]["scales_am"]]
+    if quick:
+        scales = scales[-1:]
+    rows, reconstructions, event_estimates = [], {}, {}
+    cut_mask = t >= cut_s
+    target_x = float(target_x_override if target_x_override is not None else (inv.get("target_x_mm") or (0.6 * x[-1])))
+    target_idx = int(np.argmin(np.abs(x - target_x)))
+    truth_front = x[np.argmax(field[:, ny // 2, :], axis=1)]
+    truth_arrival = float(t[np.argmax(truth_front >= target_x)]) if np.any(truth_front >= target_x) else float("nan")
 
-# =====================================================================
-# VISUALISATION
-# =====================================================================
-ext = [x[0], x[-1], t[0], t[-1]]
-kw = dict(aspect="auto", origin="lower", cmap="viridis", vmin=-0.3, vmax=1, extent=ext)
+    for scale in scales:
+        sensor_path = forward_output_dir / f"sensors_{scale:.0e}.npz"
+        if sensor_path.exists():
+            sensor_z = np.load(sensor_path, allow_pickle=True)
+            y_obs = np.asarray(sensor_z["sensors"], dtype=float)
+            obs_channels = [str(c) for c in sensor_z["channels"]]
+            select = [obs_channels.index(c) for c in channel_names if c in obs_channels]
+            selected_names = [c for c in channel_names if c in obs_channels]
+            if not select:
+                raise ValueError(f"No channel overlap in {sensor_path}")
+            y_obs = y_obs[:, select]
+            G_this = Gc[[channel_names.index(c) for c in selected_names]]
+            sd_this = noise_sd[[channel_names.index(c) for c in selected_names]]
+        else:
+            # Same noise file and contiguous segment at every scale, enabling paired comparisons.
+            nf, nch, nnoise = noise.shape
+            if nnoise < nt:
+                raise ValueError("Noise records are shorter than the synthetic PDE recording")
+            obs_channels = channel_names
+            eps = noise[0, :, :nt].T
+            clean = scale * (G @ field[:, ny // 2, :].T).T
+            y_obs = clean + eps
+            G_this, sd_this = Gc, noise_sd
 
-def mark(a):
-    a.axhline(T_CUT, c="w", lw=.7, ls="--"); a.axvline(X_MAX, c="w", lw=.7, ls="--")
+        # Convert the lead field (V per A*m) to the configured sensor scale.
+        G_this = G_this * scale
 
-# Figure 1: space-time maps (truth, Method A, Method B)
-fig, ax = plt.subplots(3, 4, figsize=(17, 11), sharex=True, sharey=True)
-for r, (lab, rec_d) in enumerate([("Truth", None), ("Method A (Tikhonov)", recA), ("Method B (pulse)", recB)]):
-    for c, scale in enumerate((None,) + SCALES):
-        a = ax[r, c]
-        if c == 0:
-            if r == 0:
-                im = a.imshow(truth, **kw); a.set_title("TRUTH u(x,t)")
-            else:
-                a.axis("off")
-            continue
-        if rec_d is None:
-            a.axis("off"); continue
-        im = a.imshow(rec_d[scale], **kw)
-        a.set_title("%s, scale %.0e" % (lab, scale), fontsize=9)
-    for a in ax[r]:
-        if a.axison: mark(a)
-for a in ax[-1]: a.set_xlabel("x (mm)")
-for a in ax[:, 0]: a.set_ylabel("t (s)")
-fig.colorbar(im, ax=ax, shrink=.6, label="u (dimensionless)")
-fig.suptitle("Wave reconstruction (dashed: 60 s cut and 25 mm edge). Dark = undershoot below 0, not clipped.")
-fig.savefig(OUT / "fig1_spacetime_maps.png", dpi=130, bbox_inches="tight")
+        # Free-field inversion with a second-difference spatial penalty.
+        Gw_this = G_this / sd_this[:, None]
+        normal_this = Gw_this.T @ Gw_this + ridge * (L.T @ L) + 1e-8 * np.eye(len(x_inv))
+        inv_this = np.linalg.solve(normal_this, Gw_this.T)
+        y_w = y_obs / sd_this[None, :]
+        rec_a = (inv_this @ y_w.T).T
 
-# Figure 2: where is the front? (position of the maximum versus time)
-fig, ax = plt.subplots(1, 3, figsize=(16, 4.5), sharey=True)
-for a, scale in zip(ax, SCALES):
-    a.plot(t, front_pos(truth), "k", lw=2.5, label="truth")
-    a.plot(t[ti], front_pos(recA[scale])[ti], "tab:red", lw=1.2, label="Method A")
-    a.plot(t[ti], front_pos(recB[scale])[ti], "tab:blue", lw=2, label="Method B")
-    a.axhline(X_MAX, c="grey", ls="--", lw=.8); a.axvline(T_CUT, c="grey", ls="--", lw=.8)
-    a.set_title("front position, scale %.0e" % scale); a.set_xlabel("t (s)"); a.legend()
-ax[0].set_ylabel("x of the maximum (mm)")
-fig.savefig(OUT / "fig2_front_tracking.png", dpi=130, bbox_inches="tight")
+        # Fit a travelling Gaussian pulse to the same observations.
+        fit_times = np.flatnonzero(cut_mask)
+        x0_guess = float(inv.get("initial_x_mm", 3.0))
+        sigma_guess = float(inv.get("initial_sigma_mm", 0.8))
+        c_guess = float(inv.get("initial_speed_mm_per_min", 2.6)) / 60.0
 
-# Figure 3: snapshots (the wave as a profile along x) at three times
-times = (120, 300, 480)
-fig, ax = plt.subplots(3, 3, figsize=(16, 10), sharex=True, sharey=True)
-for r, scale in enumerate(SCALES):
-    for c, tv in enumerate(times):
-        k = int(round(tv / DT)); a = ax[r, c]
-        a.plot(x, truth[k], "k", lw=2.5, label="truth")
-        a.plot(x, recA[scale][k], "tab:red", lw=1.2, label="A")
-        a.plot(x, recB[scale][k], "tab:blue", lw=2, label="B")
-        a.axhline(0, c="grey", lw=.5); a.axvline(X_MAX, c="grey", ls="--", lw=.8)
-        a.set_title("scale %.0e, t = %d s" % (scale, tv), fontsize=9)
-        if r == 0 and c == 0: a.legend()
-for a in ax[-1]: a.set_xlabel("x (mm)")
-for a in ax[:, 0]: a.set_ylabel("u")
-fig.savefig(OUT / "fig3_snapshots.png", dpi=130, bbox_inches="tight")
+        y_w_fit = y_obs[fit_times] / sd_this[None, :]
 
-# Figure 4: drift stress test (speed and front error versus drift size)
-fig, ax = plt.subplots(2, 3, figsize=(16, 8), sharex=True)
-for c, scale in enumerate(SCALES):
-    rows = res[f"{scale:.0e}"]["B"]
-    for nuis, col, lab in [(False, "tab:red", "no drift term"), (True, "tab:green", "with drift term")]:
-        sel = [r_ for r_ in rows if r_["nuisance"] == nuis]
-        d = [r_["drift_uV"] for r_ in sel]
-        ax[0, c].plot(d, [r_["c_mm_min"] for r_ in sel], "o-", c=col, label=lab)
-        ax[1, c].plot(d, [r_["front_late"] for r_ in sel], "o-", c=col, label=lab + " (late)")
-        ax[1, c].plot(d, [r_["front_early"] for r_ in sel], "s--", c=col, alpha=.5, label=lab + " (early)")
-    ax[0, c].axhline(TRUE_SPEED, c="k", ls="--", label="true speed")
-    ax[0, c].set_title("scale %.0e" % scale); ax[1, c].set_xlabel("drift over 540 s (uV)")
-    if c == 0:
-        ax[0, c].set_ylabel("recovered speed (mm/min)"); ax[1, c].set_ylabel("mean front error (mm)")
-        ax[0, c].legend(fontsize=8); ax[1, c].legend(fontsize=7)
-fig.suptitle("Drift stress test, Method B")
-fig.savefig(OUT / "fig4_drift_test.png", dpi=130, bbox_inches="tight")
+        def design(theta):
+            x0, speed, sigma = theta
+            # Amplitude is solved analytically at each nonlinear parameter set.
+            unit_profile = np.exp(-0.5 * ((x_inv[None, :] - x0 - speed * t[:, None]) / sigma) ** 2)
+            pred = (unit_profile[fit_times] @ G_this.T) / sd_this[None, :]
+            amp_fit = max(0.0, float(np.sum(pred * y_w_fit) / max(np.sum(pred * pred), 1e-30)))
+            return unit_profile, pred, amp_fit
 
-# Figure 5: what the sensors see (strongest scale): clean, noisy, and the noise level per channel
-scale = SCALES[-1]
-Yn, Yc = sens[scale]
-fig, ax = plt.subplots(1, 3, figsize=(17, 5.5))
-vmax = np.abs(Yc).max()
-for a, arr, ttl in [(ax[0], Yc, "clean sensors (uV)"), (ax[1], Yn, "noisy sensors (uV)")]:
-    im = a.imshow(arr.T, aspect="auto", origin="lower", cmap="RdBu_r", vmin=-vmax, vmax=vmax,
-                  extent=[t[0], t[-1], -.5, m - .5])
-    a.axvline(T_CUT, c="k", ls="--", lw=.8); a.set_yticks(range(m)); a.set_yticklabels(kept_names, fontsize=6)
-    a.set_title("%s, scale %.0e" % (ttl, scale)); a.set_xlabel("t (s)"); plt.colorbar(im, ax=a, shrink=.8)
-ax[2].barh(range(m), np.sqrt(np.diag(C)), color="tab:grey", label="noise std")
-ax[2].barh(range(m), np.abs(Yc).max(0), height=.4, color="tab:orange", label="peak clean signal")
-ax[2].set_yticks(range(m)); ax[2].set_yticklabels(kept_names, fontsize=6); ax[2].set_xlabel("uV"); ax[2].legend()
-ax[2].set_title("signal versus noise per channel")
-fig.savefig(OUT / "fig5_sensors.png", dpi=130, bbox_inches="tight")
+        def residual(theta):
+            _, pred, amp_fit = design(theta)
+            return (amp_fit * pred - y_w_fit).ravel()
 
-print("saved figures: fig1_spacetime_maps, fig2_front_tracking, fig3_snapshots, fig4_drift_test, fig5_sensors")
-if SHOW:
-    plt.show()
+        lower = np.array([0.0, 0.005, 0.15])
+        upper = np.array([x[-1] / 2, 0.3, 6.0])
+        starts = [(x0_guess, c_guess, sigma_guess),
+                  (0.0, c_guess, max(sigma_guess, 0.8)),
+                  (x0_guess, 0.03, 1.5),
+                  (x0_guess, 0.08, 0.8)]
+        fits = [least_squares(residual, np.clip(start, lower + 1e-8, upper - 1e-8),
+                              bounds=(lower, upper), max_nfev=160, loss="soft_l1")
+                for start in starts]
+        fit = min(fits, key=lambda item: item.cost)
+        x0, speed, sigma = [float(v) for v in fit.x]
+        unit_profile, _, amp = design(fit.x)
+        rec_b = amp * unit_profile
+        truth_1d = field[:, ny // 2, :]
+        truth_coarse = np.array([np.interp(x_inv, x, row) for row in truth_1d])
+        for label, rec, details in (
+            ("A_smooth", rec_a, {}),
+            ("B_model", rec_b, {"x0_mm": x0, "speed_mm_per_min": speed * 60, "sigma_mm": sigma, "amplitude": amp}),
+        ):
+            rel, front_mae, speed_est = _profile_metrics(rec, truth_coarse, x_inv, t, cut_s)
+            pred = (rec @ G_this.T)[cut_mask]
+            obs = y_obs[cut_mask]
+            sensor_rmse = float(np.sqrt(np.mean((pred - obs) ** 2)))
+            at_bound = bool(np.any(np.isclose(fit.x, lower, atol=1e-5)) or np.any(np.isclose(fit.x, upper, atol=1e-5))) if label == "B_model" else False
+            row = {"case": "main", "method": label, "scale": scale, "rel_l2": rel,
+                   "front_mae_mm": front_mae, "estimated_speed_mm_per_min": speed_est,
+                   "sensor_rmse_V": sensor_rmse, "at_bound": at_bound,
+                   "neg_amp": bool(label == "B_model" and amp < 0), **details}
+            rows.append(row)
+            print(f"E4 scale={scale:.0e} {label}: relL2={rel:.3f}; front MAE={front_mae:.3f} mm; sensor RMSE={sensor_rmse:.3e} V")
+        reconstructions[f"{scale:.0e}_A"] = rec_a.astype(np.float32)
+        reconstructions[f"{scale:.0e}_B"] = rec_b.astype(np.float32)
+        if scale == scales[-1]:
+            reconstructions["reconstruction"] = rec_b.astype(np.float32)
+            reconstructions["scale_A_m"] = np.asarray(scale)
+            reconstructions["method"] = np.asarray("B_model")
+        arrival = (target_x - x0) / speed if speed > 0 and target_x >= x0 else float("nan")
+        event_estimates[f"{scale:.0e}"] = {"arrival_s_per_seed": [float(arrival)], "n_valid": int(np.isfinite(arrival)), "n_failed": int(not np.isfinite(arrival))}
+
+    result_fields = list(dict.fromkeys(k for row in rows for k in row))
+    with open(run_dir / "results.csv", "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=result_fields)
+        writer.writeheader()
+        writer.writerows(rows)
+    with open(run_dir / "summary.csv", "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=["method", "n_scales", "mean_rel_l2", "mean_front_mae_mm", "mean_sensor_rmse_V"])
+        writer.writeheader()
+        for method in sorted({r["method"] for r in rows}):
+            rs = [r for r in rows if r["method"] == method]
+            writer.writerow({"method": method, "n_scales": len(rs),
+                "mean_rel_l2": float(np.mean([r["rel_l2"] for r in rs])),
+                "mean_front_mae_mm": float(np.mean([r["front_mae_mm"] for r in rs])),
+                "mean_sensor_rmse_V": float(np.mean([r["sensor_rmse_V"] for r in rs]))})
+    np.savez_compressed(run_dir / "reconstruction.npz", time_s=t, x_mm=x_inv,
+                        truth=truth_coarse.astype(np.float32), **reconstructions)
+    with open(run_dir / "event_estimate.json", "w", encoding="utf-8") as f:
+        json.dump({"target_x_mm": target_x, "truth_arrival_s": truth_arrival,
+                   "per_scale": event_estimates,
+                   "note": "Synthetic known-truth estimate; retrospective fit, not a causal detector."}, f, indent=2)
+    def portable(path):
+        p = Path(path).resolve()
+        try:
+            return p.relative_to(ROOT).as_posix()
+        except ValueError:
+            return str(p)
+    metadata = {"experiment": "E4 synthetic inversion", "created_utc": stamp,
+                "data_dir": portable(D), "field_file": portable(field_path),
+                "forward_output_dir": portable(forward_output_dir), "config": portable(config_path),
+                "field_shape_t_y_x": list(field.shape), "channels_used": channel_names,
+                "scales_A_m": scales, "fit_start_s": cut_s, "inverse_dx_mm": dx_inv,
+                "methods": ["A_smooth", "B_model"], "claim_scope": "synthetic, effectively one-dimensional, nonclinical"}
+    with open(run_dir / "metadata.json", "w", encoding="utf-8") as f:
+        json.dump(metadata, f, indent=2)
+    print("E4 outputs:", run_dir)
+    return run_dir
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--data", required=True, help="directory containing configured derived inputs")
+    ap.add_argument("--out", required=True, help="base output directory; a timestamped run folder is created")
+    ap.add_argument("--config", default="configs/config.yaml", help="master project configuration")
+    ap.add_argument("--quick", action="store_true", help="run only the highest-SNR configured sensor scale")
+    ap.add_argument("--target-x", type=float, help="override the event-estimate target location in mm")
+    args = ap.parse_args(argv)
+    run(args.data, args.out, args.config, args.quick, args.target_x)
+
+
+if __name__ == "__main__":
+    main()

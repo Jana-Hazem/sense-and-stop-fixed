@@ -1,4 +1,5 @@
-# raw / large data stays out of Git (manifests only)
+# Original and third-party raw recordings stay local; curated processed tables
+# and the small, documented arrays under data/derived are intentionally tracked.
 data/raw/
 data/external/
 *.edf
@@ -6,13 +7,18 @@ data/external/
 *.smrx
 *.mat
 *.h5
-*.npy
-*.npz
+
+# Local model/inverse outputs and report-task scratch products.
 outputs/*
 !outputs/.gitkeep
+output/
+tmp/
 
-# python
+# Python and editor artifacts.
 __pycache__/
+*.py[cod]
+.pytest_cache/
 .ipynb_checkpoints/
 .venv/
 .env
+.ruff_cache/

@@ -29,12 +29,10 @@ FILES = {"R4": "26032024_Z_R4_v4_waves.csv",
          "R5": "26032024_Z_R5_S2R_v4_waves.csv",
          "R6": "27032024_Z_R6_v4_waves.csv"}
 BASELINE_IDS = {"R4": [2, 3, 4, 5, 6], "R5": [6, 7, 8, 9], "R6": [6, 7, 8, 9, 10, 11]}
-# input CSVs: first folder that contains ALL the expected files
-DATA = next((d for d in [OUT / "data", REPO / "data" / "s1_waves"]
-             if all((d / f).exists() for f in FILES.values())), None)
-if DATA is None:
-    raise SystemExit("Input CSVs not found. Put these files in results/E2_rat_comparison/data/:\n  "
-                     + "\n  ".join(list(FILES.values()) + ["csd_per_animal_summary_clean.csv"]))
+# The tracked source tables have one canonical home.
+DATA = REPO / "data" / "s1_waves"
+if not all((DATA / f).is_file() for f in list(FILES.values()) + ["csd_per_animal_summary_clean.csv"]):
+    raise SystemExit("Canonical S1 wave CSVs are missing from data/s1_waves")
 print("Reading inputs from:", DATA)
 M = {"fwhm_s": "FWHM (s)", "rise_10pct_s": "Rise 10% (s)", "decay_10pct_s": "Decay 10% (s)"}
 

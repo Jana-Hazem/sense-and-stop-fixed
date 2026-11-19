@@ -20,7 +20,7 @@ Status: DRAFT for Member 2. Numbers come from `results/E2_rat_comparison/tables/
 
 **Selection sensitivity.** The three targets were recomputed under two looser selection rules: excluding only the settling flag (22 waves) and excluding nothing (26 pre-injection waves).
 
-**Scripts and data.** `scripts/build_e2_tables_and_dotplot.py`, inputs in `results/E2_rat_comparison/data/`, jitter seed 20261119 (affects only the horizontal position of the dots).
+**Scripts and data.** `scripts/build_e2_tables_and_dotplot.py`, canonical input tables in `data/s1_waves/`, jitter seed 20261119 (affects only the horizontal position of the dots). Derived E2 tables and figures are saved in `results/E2_rat_comparison/`.
 
 ---
 

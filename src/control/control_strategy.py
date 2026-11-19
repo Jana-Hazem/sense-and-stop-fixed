@@ -3,7 +3,6 @@ Sense & Stop - Control Strategy Module (Member 6)
 Hypothetical localized intervention g(x, y, t) to suppress CSD wave propagation.
 """
 from __future__ import annotations
-import copy
 import numpy as np
 from typing import Dict, Tuple, Optional, Callable
 
@@ -25,7 +24,12 @@ class GaussianControl:
         # sigma_t selected so pulse is active primarily inside [t0, t_end]
         self.sigma_t = max(duration / 4.0, 1e-3)
 
-    def __call__(self, X: np.ndarray, Y: Optional[np.ndarray], t: float) -> np.ndarray:
+    def __call__(self, X: np.ndarray, Y: Optional[np.ndarray] = None, t: Optional[float] = None) -> np.ndarray:
+        # The solver calls a 1D control as g(x, t) and 2D as g(X, Y, t).
+        if t is None:
+            t, Y = Y, None
+        if t is None:
+            raise TypeError("control requires a time argument")
         # Temporal window gate
         if t < self.t0 or t > self.t_end:
             return np.zeros_like(X)
@@ -66,6 +70,23 @@ def evaluate_control_efficacy(baseline_res: dict, controlled_res: dict) -> dict:
     }
 
 
+def control_energy_proxy(control: GaussianControl, result: dict) -> float:
+    """Dimensionless integral of g^2 over the simulated space-time grid."""
+    t = np.asarray(result["t"], dtype=float)
+    x = np.asarray(result["x"], dtype=float)
+    y = result.get("y")
+    if y is None:
+        values = np.stack([control(x, None, ti) for ti in t])
+        spatial_step = float(np.mean(np.diff(x))) if len(x) > 1 else 1.0
+        return float(np.sum(values ** 2) * spatial_step * (np.mean(np.diff(t)) if len(t) > 1 else 1.0))
+    X, Y = np.meshgrid(x, np.asarray(y))
+    values = np.stack([control(X, Y, ti) for ti in t])
+    dx = float(np.mean(np.diff(x))) if len(x) > 1 else 1.0
+    dy = float(np.mean(np.diff(y))) if len(y) > 1 else 1.0
+    dt = float(np.mean(np.diff(t))) if len(t) > 1 else 1.0
+    return float(np.sum(values ** 2) * dx * dy * dt)
+
+
 def bounded_control_search(
     simulate_fn: Callable,
     config: dict,
@@ -74,16 +95,15 @@ def bounded_control_search(
     trigger_time: float,
     g0_range: Tuple[float, float] = (0.5, 3.0),
     duration_range: Tuple[float, float] = (10.0, 40.0),
-    n_steps: int = 5
+    n_steps: int = 5,
+    target_suppression_pct: float = 70.0,
 ) -> Tuple[GaussianControl, dict, dict]:
     """
     Bounded parameter search over intervention strength (g0) and duration (dt)
     to stop wave with minimal energy input.
     """
     baseline_result = simulate_fn(config, control=None)
-    best_ctrl = None
-    best_metrics = {"suppression_ratio_pct": -1.0}
-    best_result = None
+    candidates = []
 
     g0_vals = np.linspace(g0_range[0], g0_range[1], n_steps)
     dur_vals = np.linspace(duration_range[0], duration_range[1], n_steps)
@@ -94,9 +114,14 @@ def bounded_control_search(
             res = simulate_fn(config, control=ctrl)
             metrics = evaluate_control_efficacy(baseline_result, res)
 
-            if metrics["suppression_ratio_pct"] > best_metrics["suppression_ratio_pct"]:
-                best_metrics = metrics
-                best_ctrl = ctrl
-                best_result = res
+            metrics["energy_proxy"] = control_energy_proxy(ctrl, res)
+            candidates.append((ctrl, metrics, res))
 
-    return best_ctrl, best_metrics, best_result
+    # Prefer the least-energy intervention meeting the suppression target.
+    feasible = [c for c in candidates if c[1]["suppression_ratio_pct"] >= target_suppression_pct]
+    pool = feasible or candidates
+    if not pool:
+        return None, {"suppression_ratio_pct": 0.0, "stopped_successfully": False}, None
+    if feasible:
+        return min(pool, key=lambda c: c[1]["energy_proxy"])
+    return max(pool, key=lambda c: (c[1]["suppression_ratio_pct"], -c[1]["energy_proxy"]))

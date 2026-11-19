@@ -13,18 +13,25 @@ FWHM_TO_SIGMA = 2.3548
 SCALES_AM = (1e-9, 1e-8, 1e-7)       # dipole moment per source at u = 1 (1, 10, 100 nAm)
 V_TO_UV = 1e6
 SEED = 0
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def load_cfg(path="configs/config.yaml"):
     """Read the master config. Relative to the repo root: run scripts from there."""
-    with open(path) as f:
+    cfg_path = Path(path)
+    if not cfg_path.is_absolute():
+        cfg_path = ROOT / cfg_path
+    with open(cfg_path, encoding="utf-8") as f:
         return yaml.safe_load(f)
 
 
 def data_dir(cfg):
     """Folder with the derived files (H_bip.npz, A_matrix.npz, ...), kept outside Git.
     Override per machine with the environment variable SENSE_STOP_DATA."""
-    d = Path(os.environ.get("SENSE_STOP_DATA", cfg["paths"]["data_dir"]))
+    configured = Path(cfg["paths"]["data_dir"])
+    if not configured.is_absolute():
+        configured = ROOT / configured
+    d = Path(os.environ.get("SENSE_STOP_DATA", configured)).resolve()
     if not d.is_dir():
         raise FileNotFoundError(
             f"data folder not found: {d}. Set SENSE_STOP_DATA or paths.data_dir in configs/config.yaml")
@@ -35,7 +42,10 @@ def model_cfg(cfg):
     """M3's config with the forward side's override from config.yaml applied.
     model_default.yaml stays 1D for M3's tests; the dimension comes from config.yaml."""
     from src.model import load_config
-    m = load_config(cfg["paths"]["model_config"])
+    model_path = Path(cfg["paths"]["model_config"])
+    if not model_path.is_absolute():
+        model_path = ROOT / model_path
+    m = load_config(model_path)
     m["model"]["dimension"] = cfg["model"]["dimension"]
     return m
 

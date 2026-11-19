@@ -1,0 +1,5 @@
+active_samples_baseline_after_trigger,active_samples_controlled_after_trigger,suppression_pct_after_trigger,peak_reduction_pct_after_trigger,active_samples_baseline_after_control,active_samples_controlled_after_control,rebound_ratio_after_control,g0,duration_s,energy_proxy_g2_mm2_s,target_met
+713,12,98.31697054698458,5.193055429914672,680,0,0.0,0.5,10.0,3.915186232170727,True
+713,21,97.054698457223,4.123526174830627,577,0,0.0,0.5,40.0,15.636456174357782,True
+713,6,99.15848527349229,26.377018165935894,680,0,0.0,3.0,10.0,140.94670435814618,True
+713,6,99.15848527349229,21.094689376999433,577,0,0.0,3.0,40.0,562.9124222768801,True

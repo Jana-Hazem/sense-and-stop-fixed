@@ -1,8 +1,8 @@
 # Data Manifest
 
-Raw data are never committed. Local copies live under `data/raw/<source-id>/` (git-ignored). This file records provenance only.
+Original `.smr`, `.smrx`, and `.edf` recordings are not committed. Curated S1 wave-feature tables are tracked under `data/s1_waves/`; the small synthetic operator, noise and default-field arrays are intentionally tracked under `data/derived/`. The tracked `outputs/CSD_results.zip` is a source-processing archive, not a raw-recording archive. Local extracted copies under `outputs/CSD_results/` are ignored.
 
-Status values: `listed` = seen on repository page; `downloaded` = local copy exists; `verified` = checksum matched. Page-level details below were reviewed on 2026-10-28. No data had been downloaded at the time this manifest was drafted.
+Status values: `listed` = seen on repository page; `downloaded` = local copy exists; `verified` = checksum matched. Source notes were collected at different project stages; current repository locations and status are stated in each source entry. A processed feature table does not imply its original recording is present.
 
 ## S1: Experimental CSD recordings (rat)
 
@@ -18,8 +18,8 @@ Status values: `listed` = seen on repository page; `downloaded` = local copy exi
 | Content | Rat cortical DC potential and laser Doppler recordings during KCl-induced CSD; saline and zolpidem groups |
 | Related paper | Pomierny et al., *Biomedicine & Pharmacotherapy* (2025), DOI [10.1016/j.biopha.2025.118320](https://doi.org/10.1016/j.biopha.2025.118320) |
 | Format | Spike2 (`.smr`, `.smrx`); listed files are approximately 200-820 MB each; 12 files total |
-| Local path | `data/raw/S1-repod-csd/` (not in Git) |
-| Status | Listed; suitability gate pending (owner: Member 2) |
+| Local path | Original recordings, if obtained, belong in `data/raw/S1-repod-csd/` (ignored); processed feature tables are under `data/s1_waves/` |
+| Status | Processed wave tables for three animals are tracked; original recordings are not present in this checkout |
 | Role | Informs model scale and parameter bounds only; not human data |
 | Open items | Electrode count/layout unknown; prefer saline-group files; test a compatible reader for `.smrx` |
 
@@ -54,8 +54,8 @@ Citation: Kucharczyk, M. (2026). *Cortical spreading depolarisation electrophysi
 | Content | Pediatric scalp EEG, 22 subjects / 23 cases, 10-20 montage, 256 Hz, 16-bit, mostly 23 channels |
 | Total size | 42.6 GB (do not download in full) |
 | Integrity / selection files | `SHA256SUMS.txt`, `RECORDS`, `RECORDS-WITH-SEIZURES`, `SUBJECT-INFO` |
-| Local path | Local copy outside the repository (not in Git) |
-| Status | Downloaded (selected files only); checksum vs `SHA256SUMS.txt`: not done (owner: Member 4) |
+| Local path | Original EDFs remain outside Git; selected 2 s noise arrays derived from three recordings are tracked in `data/derived/noise_2s.npz` |
+| Status | Processed noise array is present; source EDF checksums and a complete preprocessing run record are not saved with this checkout |
 | Role | Measured background/noise only. Epilepsy-monitoring data, never CSD or migraine data |
 | Selection rule | Download a few seizure-free baseline files plus each case's `chbNN-summary.txt`; exclude every file in `RECORDS-WITH-SEIZURES` |
 | Selected files | `chb01_01.edf`, `chb01_02.edf`, `chb01_08.edf` plus `chb01-summary.txt` (case chb01; seizure-free per summary and absent from `RECORDS-WITH-SEIZURES`) |
@@ -72,8 +72,8 @@ Citation: Guttag, J. (2010). *CHB-MIT Scalp EEG Database* (Version 1.0.0). Physi
 | Provider | MNE-Python `fsaverage` template subject, 3-layer BEM, compatible 10-20 sensor positions |
 | Version | MNE-Python 1.11.0; template fetched 2026-10-30 |
 | License | MNE-Python software: BSD-3-Clause. License for the downloaded template data files is unconfirmed; check before use. |
-| Local path | MNE data directory (outside repository) |
-| Status | Listed; license check pending (owner: Member 4) |
+| Local path | Source template is outside the repository; derived operators are tracked in `data/derived/` |
+| Status | Derived operators are present; template-data license and the exact source-space regeneration record remain to be confirmed |
 | Role | Observation operator `H` scaffold. Adult template, not subject-specific anatomy |
 | Open items | Adult template versus pediatric EEG subjects (see decision log D4); avoid over-interpreting source locations |
 
@@ -82,3 +82,7 @@ Citation: Guttag, J. (2010). *CHB-MIT Scalp EEG Database* (Version 1.0.0). Physi
 - S2: compare downloaded files against `SHA256SUMS.txt` from the PhysioNet record.
 - S1: compare downloaded files against the MD5 values above using `Get-FileHash -Algorithm MD5` (PowerShell), `certutil -hashfile <file> MD5` (Windows), or `md5sum <file>` (Git Bash/WSL).
 - Record each local filename, download date, checksum result, and status here. Do not mark a file `verified` until its checksum matches.
+
+## Tracked derived assets
+
+`data/derived/` contains `A_matrix.npz`, `H_bip.npz`, `H_matrix.npz`, `flat_patch.npz`, `noise_2s.npz`, `noise_cov.npz`, and `sensors_default.npz`. These are versioned pipeline inputs, not original recordings. The default PDE field and per-scale synthetic observations are generated under ignored `outputs/generated/` and `outputs/forward/`. Record producing scripts, configuration, software versions and hashes when rebuilding versioned assets.

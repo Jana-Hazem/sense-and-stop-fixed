@@ -1,5 +1,6 @@
-figure_id,description,script,data_file,seed,commit,owner,status
-E2_fwhm_dotplot,"FWHM per wave grouped by rat; (a) 15 retained baseline waves, (b) all 26 pre-injection waves with exclusions open",scripts/build_e2_tables_and_dotplot.py,results/E2_rat_comparison/data/*_waves.csv,20261119,1792b41,M2,draft
-E2_s1_per_animal,"Table of S1 FWHM, rise and decay per rat with across-animal spread (n=3)",scripts/build_e2_tables_and_dotplot.py,results/E2_rat_comparison/data/*_waves.csv,n/a,1792b41,M2,draft
-E2_selection_sensitivity,"Table showing how the calibration targets change under three wave-selection rules",scripts/build_e2_tables_and_dotplot.py,results/E2_rat_comparison/data/*_waves.csv,n/a,1792b41,M2,draft
-E2_waveforms,"Full-recording DC and Doppler traces for rats R4, R5 and R6 with detected waves and typed markers (a); one representative baseline wave per rat (b)",scripts/build_e2_waveform_figure.py,data/raw/S1-repod-csd/*.smr; results/E2_rat_comparison/data/*_waves.csv; docs/s1_wave_selection.csv,n/a,830debe,M2,draft
+figure_id,experiment,description,script,data_file,seed,commit,owner,status
+E2_fwhm_dotplot,E2,"FWHM per wave by rat: selected baseline and all pre-injection waves",scripts/build_e2_tables_and_dotplot.py,data/s1_waves/*_waves.csv,20261119,,M2,saved
+E2_waveforms,E2,"DC and Doppler traces for R4, R5 and R6 with event annotations",scripts/build_e2_waveform_figure.py,data/raw/S1-repod-csd/*.smr; data/s1_waves/*_waves.csv; outputs/CSD_results/*,n/a,,M2,saved; regeneration requires local raw recordings
+E3_operator_summary,E3,"Rank and conditioning of the saved spatial and forward operators",scripts/summarize_forward_operator.py,data/derived/A_matrix.npz; data/derived/H_bip.npz,n/a,,M4,generated summary; provenance review pending
+noise_figure_legacy,E3,"Legacy noise traces and channel levels labelled as a seven-file summary",,outputs/CSD_results (legacy seven-file set),unknown,,M4,unverified; do not use as current noise result
+E5_control_comparison,E5,"2D baseline versus selected hypothetical control and candidate metrics",src/control/run_control.py,results/E5_control/runs/run_20261119T223830Z/control_comparison.npz,n/a,,M6,synthetic numerical result only
