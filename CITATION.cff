@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata below."
+title: "Sense & Stop: a computational study of cortical-wave modelling, synthetic sensing, inverse estimation, and exploratory control"
+type: software
+# TODO: confirm the author name(s) below, add teammates, and add ORCIDs if you have them.
+authors:
+  - family-names: "Hazem"
+    given-names: "Jana"
+repository-code: "https://github.com/Jana-Hazem/sense-and-stop-fixed"
+license: MIT
+version: "0.1.0"
+date-released: "2026-12-10"
+abstract: >-
+  Research prototype exploring a reduced PDE model of a cortical
+  spreading-depolarization-inspired travelling wave, synthetic scalp sensing,
+  inverse estimation, and a hypothetical numerical control experiment.
+  All sensing and control results are computational; no clinical use.
+keywords:
+  - inverse problems
+  - PDE
+  - cortical spreading depolarization
+  - biomedical engineering
+  - computational neuroscience
+# After the first Zenodo release, add:  doi: "10.5281/zenodo.XXXXXXX"

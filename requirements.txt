@@ -1,0 +1,12 @@
+# Minimum versions for the synthetic E4/E5 pipeline and tests.
+# For E6 (reproducibility), replace with exact versions from `pip freeze`
+# taken inside the clean environment (see scripts/record_clean_run.py).
+numpy>=1.24
+scipy>=1.10
+pyyaml>=6.0
+pandas>=1.5
+matplotlib>=3.7
+pytest>=7.0
+
+# Only needed to REBUILD forward assets (src/forward/build_*.py), not to run the pipeline:
+# mne
