@@ -3,4 +3,8 @@ E2_fwhm_dotplot,E2,"FWHM per wave by rat: selected baseline and all pre-injectio
 E2_waveforms,E2,"DC and Doppler traces for R4, R5 and R6 with event annotations",scripts/build_e2_waveform_figure.py,data/raw/S1-repod-csd/*.smr; data/s1_waves/*_waves.csv; outputs/CSD_results/*,n/a,,M2,saved; regeneration requires local raw recordings
 E3_operator_summary,E3,"Rank and conditioning of the saved spatial and forward operators",scripts/summarize_forward_operator.py,data/derived/A_matrix.npz; data/derived/H_bip.npz,n/a,,M4,generated summary; provenance review pending
 noise_figure_legacy,E3,"Legacy noise traces and channel levels labelled as a seven-file summary",,outputs/CSD_results (legacy seven-file set),unknown,,M4,unverified; do not use as current noise result
-E5_control_comparison,E5,"2D baseline versus selected hypothetical control and candidate metrics",src/control/run_control.py,results/E5_control/runs/run_20261119T223830Z/control_comparison.npz,n/a,,M6,synthetic numerical result only
+E5_control_spacetime,E5,"2D baseline versus selected hypothetical control, space-time view",src/control/run_control.py,results/E5_control/figures/fig_control_spacetime.png,n/a,,M6,synthetic numerical result only
+E4_truth_vs_B_1e-09,E4,"3D u(x,t): truth vs Method B, source scale 1e-09",n/a,results/E4_inversion/figures/fig_3d_truth_vs_B_1e-09.png,n/a,,M6,synthetic numerical result only
+E4_truth_vs_B_1e-08,E4,"3D u(x,t): truth vs Method B, source scale 1e-08",n/a,results/E4_inversion/figures/fig_3d_truth_vs_B_1e-08.png,n/a,,M6,synthetic numerical result only
+E4_truth_vs_B_1e-07,E4,"3D u(x,t): truth vs Method B, source scale 1e-07",n/a,results/E4_inversion/figures/fig_3d_truth_vs_B_1e-07.png,n/a,,M6,synthetic numerical result only
+E4_front_position,E4,"Front position over time: truth vs Method B, three source scales",n/a,results/E4_inversion/figures/fig_front_position_truth_vs_B.png,n/a,,M6,synthetic numerical result only
