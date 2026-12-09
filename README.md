@@ -1,44 +1,113 @@
-# Sense & Stop
+<div align="center">
 
-Sense & Stop is an exploratory computational study of sensing and reconstructing a spreading-depolarization-like wave, followed by a hypothetical numerical intervention. It is motivated by migraine research, but it is **not** a migraine diagnostic or treatment system. The repo does not contain paired human migraine/CSD recordings, and no clinical efficacy is established.
+# Sense &amp; Stop
 
-## Project map
+### A computational study of cortical-wave modelling, synthetic sensing, inverse estimation, and exploratory control
 
-| Path | Purpose |
+<p>
+  <img src="https://img.shields.io/badge/study-computational-2563EB?style=for-the-badge" alt="Computational study">
+  <img src="https://img.shields.io/badge/data-synthetic%20pipeline-7C3AED?style=for-the-badge" alt="Synthetic pipeline">
+  <img src="https://img.shields.io/badge/clinical%20use-none-EA580C?style=for-the-badge" alt="No clinical use">
+</p>
+
+<p><a href="#quick-start">Quick start</a> · <a href="#what-the-results-show">Results</a> · <a href="#limitations-and-interpretation">Limitations</a> · <a href="#repository-map">Repository</a></p>
+
+</div>
+
+> [!IMPORTANT]
+> **Research prototype only.** This repository does not provide a migraine diagnostic, treatment, or clinical control system. Its sensing and intervention experiments use computationally generated waves. CHB-MIT EEG contributes background noise only; it is not CSD or migraine data.
+
+## Contents
+
+<details>
+<summary>Browse sections</summary>
+
+- [Study at a glance](#study-at-a-glance)
+- [Workflow](#workflow)
+- [What the results show](#what-the-results-show)
+- [Quick start](#quick-start)
+- [Rebuild data assets and figures](#rebuild-data-assets-and-figures)
+- [Methods and configuration](#methods-and-configuration)
+- [Limitations and interpretation](#limitations-and-interpretation)
+- [Repository map](#repository-map)
+- [Tests](#tests)
+- [Data, citations, and project records](#data-citations-and-project-records)
+
+</details>
+
+## Study at a glance
+
+Sense &amp; Stop explores a staged computational question: how a reduced travelling-wave model can be mapped to synthetic scalp measurements, how much of the simulated wave can be estimated from those measurements, and how an explicitly hypothetical intervention changes the simulated field.
+
+| Component | What is implemented |
 |---|---|
-| `src/model/` | 1D/2D excitable and Fisher–KPP PDE solver and calibration utilities |
-| `src/forward/` | Sensor simulation, spatial averaging and lead-field loading |
-| `src/inverse/` | Synthetic inverse reconstruction experiment (E4) |
-| `src/control/` | Hypothetical intervention term and numerical E5 runner |
-| `configs/` | Master, model and control settings |
-| `data/s1_waves/` | Canonical processed rat wave tables used by E2 |
-| `data/derived/` | Versioned synthetic operators and noise arrays |
-| `results/E1_solver` … `results/E6_reproducibility/` | Per-experiment data, figures and tables |
-| `docs/` | Data definitions, selection decisions, model/forward interfaces and provenance |
-| `reports/` | Literature review and project write-ups |
-| `outputs/` | Local generated runs; excluded from Git except the tracked source-data archive |
+| **E1 · PDE solver** | 1D and 2D excitable and Fisher–KPP models, calibration and numerical verification utilities |
+| **E2 · Rat timing comparison** | Processed wave-feature tables and selection-sensitivity summaries from a small preliminary rat dataset |
+| **E3 · Forward operator** | Spatial averaging, bipolar lead-field and background-noise assets |
+| **E4 · Inverse experiment** | Synthetic sensing and reconstruction experiments with saved metrics and event estimates |
+| **E5 · Numerical control** | A hypothetical control search scored using simulated-field metrics |
+| **E6 · Reproducibility** | A clean-checkout reproduction record is still pending |
 
-`docs/archive/config_legacy_2026-11-19.yaml` is historical configuration only. Use `configs/config.yaml` for current runs. The root `noise_figure.png` was moved to `results/E3_forward_operator/figures/noise_figure_legacy.png`; it describes a different seven-file noise summary and is not the current three-file noise input.
+The model’s timing scale uses preliminary measurements from **3 anesthetized rats** and **15 selected baseline waves**; the propagation speed target is literature-derived. These observations are not human migraine recordings.
 
-## Run the computational pipeline
+## Workflow
 
-From the repository root, install the project dependencies used by the scripts (Python, NumPy, SciPy, PyYAML, pandas and Matplotlib), then run:
+The current runner executes model, forward, inverse, and control stages in sequence. The inverse fit is generated from the simulated field and noise arrays; it is not a reconstruction of a recorded CSD event.
+
+```mermaid
+flowchart LR
+  R["Rat wave features<br/>timing scale only"] --> M["E1 · Reduced PDE model"]
+  M -->|synthetic field u(t,y,x)| F["E3 · Forward sensing"]
+  N["CHB-MIT EEG<br/>background noise only"] --> F
+  H["Template head operator"] --> F
+  F -->|synthetic sensor data y(t)| I["E4 · Inverse estimate"]
+  I --> C["E5 · Hypothetical numerical control"]
+  M --> C
+  E2["E2 · Rat timing summaries"] -. "comparison, not model validation" .-> M
+```
+
+The observation model is conceptually **y(t) = H · A · u(t) + ε(t)**: a spatial averaging operator and bipolar lead field map the simulated field to channels, then a selected background-noise segment is added.
+
+## What the results show
+
+| Experiment | Tracked result | Interpretation |
+|---|---|---|
+| **E2 · Rat timing** | 39 detected wave rows; 15 selected pre-injection baseline waves across 3 animals | Preliminary, small-sample timing comparison; selection/exclusion provenance still needs review |
+| **E4 · Inversion** | In the saved three-scale run, travelling-pulse speed estimates are near 2.6 mm/min; relative L2 error is **0.97–1.26** | Speed fitting does not mean accurate recovery of the full field; width/amplitude estimates are unstable and free-field inversion is poor |
+| **E5 · Control** | In the saved 2D search, the minimum-energy candidate meeting the chosen 70% target used **g₀ = 3 for 10 s**; post-trigger active-sample suppression was **73.3%**, energy proxy **499.6**, and peak reduction **0.008%** | A narrow, metric-specific synthetic result from one configuration; active-sample suppression did not produce a material peak reduction |
+| **E6 · Reproducibility** | No clean-checkout pass/fail record is saved | Full reproduction in a clean environment remains unverified |
+
+The E4 record is [here](https://github.com/Jana-Hazem/sense-and-stop-fixed/tree/main/results/E4_inversion/runs/run_20261119T222304Z/). The E5 record is [here](https://github.com/Jana-Hazem/sense-and-stop-fixed/tree/main/results/E5_control/runs/run_20261119T223830Z/). See the [figure index](https://github.com/Jana-Hazem/sense-and-stop-fixed/blob/main/results/figure_index.csv).
+
+<details>
+<summary>How to read the control percentage</summary>
+
+The 70% value is the project’s selected numerical target for its active-sample suppression metric. It counts samples above the configured activity threshold after the control trigger. It is not a clinical endpoint, and it should not be read as a 70% reduction in peak wave amplitude: the saved run reports only 0.008% peak reduction.
+
+</details>
+
+## Quick start
+
+Use Python with NumPy, SciPy, PyYAML, and the other libraries imported by the selected scripts. From the repository root:
 
 ```powershell
+python -m pip install numpy scipy pyyaml pandas matplotlib pytest
 python run_pipeline.py --quick
 ```
 
-The default pipeline runs the 2D model, forward sensor generation, E4 inversion and E5 control in that order. `--quick` uses the highest-SNR inverse scale and a smaller control search; it does not skip the model simulation. To run one or more stages, use `--stages`, for example:
+The runner’s `--quick` option reduces the inverse/control search for an integration smoke run; it still executes the configured stages. The tracked derived inputs are under `data/derived/`. The runner reports the exact missing path if a required input is absent.
+
+To run only one stage, for example inverse:
 
 ```powershell
 python run_pipeline.py --stages inverse --quick
 ```
 
-The inverse stage requires the configured derived files in `data/derived/` and the generated PDE field in `outputs/generated/`. Run model and forward first if those inputs have changed. E4 records are written under `results/E4_inversion/runs/`; `outputs/inverse/latest/` holds the files consumed by control. Full E5 results are written under `results/E5_control/runs/`, while the reduced 1D quick integration smoke record is kept separately under `results/E5_control/quick_smoke/`.
+Run model and forward first when their generated inputs need refreshing. Configuration paths are relative to the repository root. Set `SENSE_STOP_DATA` to read derived assets from another folder. A quick run is not a substitute for reproducing the saved full experiments.
 
-Configuration paths are relative to the repo root. Set `SENSE_STOP_DATA` to use another derived-data folder. Avoid committing original `.smr`, `.smrx`, or EEG `.edf` recordings.
+## Rebuild data assets and figures
 
-To regenerate the derived forward assets, provide local source-data paths rather than editing scripts:
+The default pipeline uses the tracked, processed derived arrays. Original rat recordings and source EDF recordings are not committed. To rebuild the forward assets, provide local source paths:
 
 ```powershell
 python src/forward/build_A.py --subjects-dir <MNE_SUBJECTS_DIR> --output-dir data/derived
@@ -46,37 +115,89 @@ python src/forward/build_Hbip.py --subjects-dir <MNE_SUBJECTS_DIR> --edf <CHB_MI
 python src/forward/make_noise.py --chb-dir <CHB_MIT_DIR> --scratch-dir data/derived
 ```
 
-The MNE template files and source EDFs are not included in the repository. The builders require the appropriate MNE/Neo dependencies and verified source inputs.
+These builders need the MNE template files and source recordings, plus their script-specific dependencies. Check the [data manifest](https://github.com/Jana-Hazem/sense-and-stop-fixed/blob/main/data/MANIFEST.md) for input status, provenance, and unresolved verification items.
 
-## Rebuild E2 tables and figures
-
-The per-animal and selection-sensitivity tables and FWHM dot plot use the canonical processed tables in `data/s1_waves/`:
+Rebuild the per-animal and selection-sensitivity tables and FWHM dot plot from the canonical processed rat tables:
 
 ```powershell
 python scripts/build_e2_tables_and_dotplot.py
 ```
 
-The full-recording E2 waveform figure additionally requires the original rat recordings under `data/raw/S1-repod-csd/` and the processed marker/exclusion files from the source archive. The script accepts `--raw-dir` and `--metadata-dir` when those files are elsewhere. Raw recordings are not required for the E4/E5 synthetic pipeline.
+The full-recording E2 waveform figure also needs the original rat recordings and marker/exclusion metadata. Its script accepts `--raw-dir` and `--metadata-dir`. Those raw recordings are not needed for the synthetic E4/E5 pipeline.
 
-## Experiment status
+## Methods and configuration
 
-| Experiment | Current evidence in this checkout | Remaining work |
-|---|---|---|
-| E1 — solver | Solver implementation and model verification tests are present; historical work summary is in `reports/Member3_Work_Summary.pdf`. | Save a clean, current run record and convergence outputs under `results/E1_solver/`. |
-| E2 — rat comparison | 39 detected wave rows, selection records, per-animal tables and figures are saved. Three animals and 15 selected baseline waves. | Confirm reconstructed exclusion reasons and retain the small-sample/preliminary qualification. |
-| E3 — forward operator | Operator/noise assets are saved in `data/derived/`; summary script and operator table are present. | Keep geometry/noise provenance aligned with the assets; legacy noise figure is not current evidence. |
-| E4 — inversion | Latest three-scale synthetic run and per-run metrics/reconstruction/event estimate are saved in `results/E4_inversion/runs/run_20261119T222304Z/`. The travelling-pulse speed estimates are near 2.6 mm/min, but relative L2 is 0.97–1.26; free-field estimates are poor. | Investigate the width/amplitude mismatch and improve inversion before making reconstruction claims. |
-| E5 — control | A four-candidate 2D synthetic search is saved in `results/E5_control/runs/run_20261119T223830Z/`. The minimum-energy candidate meeting the 70% target was g0=3 for 10 s, with 73.3% post-trigger active-sample suppression and energy proxy 499.6. Peak reduction was only 0.008%, showing the active-sample metric does not imply a large peak change. | This single synthetic configuration only narrowly met the chosen numerical target; refine the search and test robustness. It is not evidence of biological or clinical efficacy. The separate 1D smoke run is for integration only. |
-| E6 — reproducibility | Not yet demonstrated by a clean checkout. | Reproduce the documented stages from a clean environment and save a pass/fail record. |
+- `configs/config.yaml` is the current master configuration; `configs/model_default.yaml` and `configs/control.yaml` hold model and control settings.
+- The model is a reduced FitzHugh–Nagumo-type excitable PDE, with Fisher–KPP available as a baseline. It is phenomenological and does not model full ionic, glial, vascular, or neurovascular physiology.
+- The forward model uses a flat patch from an adult template head model. The simulated wave is uniform along its second spatial axis, so it does not test recovery of non-planar wave structure.
+- The inverse experiment compares travelling-pulse fitting and regularized free-field recovery. It uses synthetic sensor data from the simulated field and tracked noise arrays.
+- Control is a numerical intervention on the simulated PDE. It is not connected to a biological treatment mechanism.
 
-The empirical timing targets come from three anesthetized rats, one recording site per animal, and preliminary manual wave selection. The 2.6 mm/min speed is literature-derived. The CHB-MIT EEG arrays are background-noise inputs from pediatric epilepsy monitoring, not CSD or migraine EEG. The forward model uses a flat adult template patch, and the simulated wave is uniform along its second spatial axis.
+<details>
+<summary>Configuration and output locations</summary>
 
-## Key project records
+| Purpose | Location |
+|---|---|
+| Model, paths, forward and inverse settings | `configs/config.yaml` |
+| PDE defaults | `configs/model_default.yaml` |
+| Control settings | `configs/control.yaml` |
+| Derived operators and noise arrays | `data/derived/` |
+| Processed rat wave features | `data/s1_waves/` |
+| Saved E4 runs | `results/E4_inversion/runs/` |
+| Saved E5 runs | `results/E5_control/runs/` |
+| Local generated pipeline files | `outputs/` (mostly ignored; `CSD_results.zip` is tracked) |
 
-- [Data manifest](data/MANIFEST.md)
-- [Data dictionary](docs/data_dictionary.md)
-- [Decision log](docs/decision_log.md)
-- [Experiment overview and status](reports/experiments_overview.md)
-- [Figure index](results/figure_index.csv)
+`docs/archive/config_legacy_2026-11-19.yaml` is historical; use the current files listed above. The legacy noise figure describes a different seven-file noise summary and is not the current three-file noise input.
 
-No project software license or complete citation record has been established yet; `CITATION.cff` is currently empty. Confirm authorship, license and citation metadata before public distribution.
+</details>
+
+## Limitations and interpretation
+
+<details open>
+<summary>Scientific scope and known gaps</summary>
+
+- **Synthetic sensing and inversion:** E4 estimates a computationally generated field. It does not show that scalp EEG can reconstruct CSD in a person.
+- **Limited empirical timing data:** the rat timing sample is preliminary and small (3 animals, one recording site per animal, 15 selected baseline waves). Selection and exclusion provenance needs further review.
+- **Noise is not disease data:** CHB-MIT pediatric epilepsy EEG is used only for background noise. It is not CSD or migraine EEG; its slow-drift representation may be limited.
+- **Model scope:** reduced phenomenological dynamics, a flat adult-template forward model, and an effectively one-dimensional planar wave constrain biological and spatial interpretation.
+- **Weak full-field inversion:** near-target speed estimates coexist with high relative L2 error and unstable width/amplitude estimates.
+- **Control metric:** the E5 active-sample target is metric-specific; the saved configuration showed negligible peak reduction. Robustness across configurations has not been established.
+- **Reproducibility:** E6 is pending a documented clean-environment run with software versions, input hashes, and stage outputs.
+- **Release metadata:** no project software license or complete citation record has been established; `CITATION.cff` is empty.
+
+</details>
+
+## Repository map
+
+| Path | Role |
+|---|---|
+| `src/model/` | PDE solver, calibration, model utilities |
+| `src/forward/` | Spatial mapping, forward sensing, noise preparation and I/O |
+| `src/inverse/` | Synthetic inverse reconstruction experiment |
+| `src/control/` | Control checks and runner |
+| `configs/` | Current model, pipeline, and control configuration |
+| `data/` | Processed rat features, derived arrays, and manifest |
+| `results/` | Experiment records, figures, tables, and figure index |
+| `docs/` | Data dictionary, decisions, and interface/provenance notes |
+| `reports/` | Experiment overview, literature review, and project write-ups |
+| `scripts/` | E2 table/figure and forward-summary utilities |
+| `outputs/` | Generated/local files; most are git-ignored |
+
+## Tests
+
+Run the model verification tests with:
+
+```powershell
+python -m pytest tests/ -v
+```
+
+The tests cover numerical solver behavior, convergence, boundary conditions, calibration, and model interfaces. They do not establish clinical validity or independently reproduce the E4/E5 experiment records.
+
+## Data, citations, and project records
+
+- [Data manifest](https://github.com/Jana-Hazem/sense-and-stop-fixed/blob/main/data/MANIFEST.md) · [Data dictionary](https://github.com/Jana-Hazem/sense-and-stop-fixed/blob/main/docs/data_dictionary.md) · [Decision log](https://github.com/Jana-Hazem/sense-and-stop-fixed/blob/main/docs/decision_log.md)
+- [Experiment overview and evidence status](https://github.com/Jana-Hazem/sense-and-stop-fixed/blob/main/reports/experiments_overview.md) · [Figure index](https://github.com/Jana-Hazem/sense-and-stop-fixed/blob/main/results/figure_index.csv)
+- CHB-MIT source: [PhysioNet record](https://doi.org/10.13026/C2K01R)
+- Rat CSD source: [RepOD record](https://doi.org/10.18150/HIOPYS)
+
+The manifest describes data licenses and provenance; verify source-data terms before use. Do not commit original `.smr`, `.smrx`, or `.edf` recordings. Confirm authorship, software licensing, and citation metadata before public distribution.
