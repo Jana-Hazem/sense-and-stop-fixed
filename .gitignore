@@ -18,6 +18,13 @@ tmp/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.vscode/
+.venv/
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.pytest_cache/
 .ipynb_checkpoints/
 .venv/
 .env

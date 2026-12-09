@@ -3,8 +3,8 @@
     "config": "configs/control.yaml",
     "model_config": "configs/model_default.yaml",
     "master_config": "configs/config.yaml",
-    "reconstruction": "outputs/inverse/run_20261119_122348/reconstruction.npz",
-    "event_estimate": "outputs/inverse/run_20261119_122348/event_estimate.json",
+    "reconstruction": "outputs/inverse/run_20261120_214259/reconstruction.npz",
+    "event_estimate": "outputs/inverse/run_20261120_214259/event_estimate.json",
     "out": null,
     "no_event": false,
     "quick": true,
@@ -35,26 +35,26 @@
     "xc": 14.329048309885938,
     "ts": 225.23433539791114,
     "dur": 89.99183976837347,
-    "g0": 0.012774906520199051,
-    "dose_g0_s": 1.1496373406217024,
+    "g0": 0.012774906520199046,
+    "dose_g0_s": 1.149637340621702,
     "g0_feasible_range": [
-      0.012774906520199051,
+      0.012774906520199046,
       0.13211541561727558,
-      0.11540241736826617,
-      0.00985998252007285,
-      0.009055552406759105
+      0.11540241736826595,
+      0.009859982520072863,
+      0.009055552406759107
     ],
     "halfwidth_s": 25.0,
-    "J_plan": 1.4243440229289468e-06,
+    "J_plan": 1.4243440229289462e-06,
     "n_seeds": 5
   },
   "plant_onset_shift_s": 9.214390531261898,
   "strength_margin": [
     {
       "factor": 0.5,
-      "g0": 0.006387453260099526,
+      "g0": 0.006387453260099523,
       "duration_s": 89.99183976837347,
-      "dose_g0_s": 0.5748186703108512,
+      "dose_g0_s": 0.574818670310851,
       "peak_ratio_report": "100.0%",
       "final_max_u_domain": 0.8123941769600045,
       "wave_extinct": false,
@@ -62,22 +62,22 @@
     },
     {
       "factor": 0.75,
-      "g0": 0.009581179890149288,
+      "g0": 0.009581179890149285,
       "duration_s": 89.99183976837347,
-      "dose_g0_s": 0.8622280054662769,
+      "dose_g0_s": 0.8622280054662765,
       "peak_ratio_report": "below 10%",
-      "final_max_u_domain": 3.026018129769562e-05,
+      "final_max_u_domain": 3.0260181297695625e-05,
       "wave_extinct": true,
       "blocked": true
     }
   ],
   "self_extinguishing_plant_cases": 1,
   "confirm_2d": null,
-  "seconds_total": 245.00290632247925,
+  "seconds_total": 577.4073357582092,
   "inputs": {
     "model": "D:\\CUFE\\PDE\\Sense And Stop\\configs\\model_default.yaml",
-    "reconstruction": "D:\\CUFE\\PDE\\Sense And Stop\\outputs\\inverse\\run_20261119_122348\\reconstruction.npz",
-    "event": "D:\\CUFE\\PDE\\Sense And Stop\\outputs\\inverse\\run_20261119_122348\\event_estimate.json"
+    "reconstruction": "D:\\CUFE\\PDE\\Sense And Stop\\outputs\\inverse\\run_20261120_214259\\reconstruction.npz",
+    "event": "D:\\CUFE\\PDE\\Sense And Stop\\outputs\\inverse\\run_20261120_214259\\event_estimate.json"
   },
   "hashes": {
     "model": "37bfad0a025583e2",
@@ -89,11 +89,11 @@
     "numpy": "2.2.6",
     "scipy": "1.16.2",
     "pandas": "2.3.3",
-    "platform": "Windows-11-10.0.26200-SP0"
+    "platform": "Windows-11-10.0.26300-SP0"
   },
   "git": {
-    "commit": "26c4c2fe051b31902ff631bb8578f25916130788",
-    "status": "M configs/control.yaml\n M src/control/__init__.py\n M src/control/estimate.py\n M src/control/events.py\n M src/control/model.py\n M src/control/objective.py\n M src/control/run_control.py\n M src/control/search.py\n?? src/control/control_checks.py"
+    "commit": "e48b31aecc82255da3f4720f228c865a38a527c3",
+    "status": "?? scripts/diagnose_A_real.py"
   },
   "hypothetical": "control is a hypothetical numerical study; no clinical claim"
 }

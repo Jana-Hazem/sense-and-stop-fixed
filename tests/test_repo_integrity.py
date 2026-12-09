@@ -46,15 +46,29 @@ def test_config_results_folders_exist(cfg):
     assert not bad, f"{cfg.name} points to missing results folders: {bad}"
 
 
+def _index_paths(row):
+    """Yield each path in a CSV row; cells may hold several paths separated by ';'."""
+    for cell in row:
+        for part in cell.split(";"):
+            part = part.strip()
+            if part.startswith(LOCAL_PREFIXES):
+                yield part
+
+
 def test_figure_index_paths_exist():
     index = ROOT / "results" / "figure_index.csv"
     missing = []
     with index.open(newline="", encoding="utf-8") as handle:
         for row in csv.reader(handle):
-            for cell in row:
-                cell = cell.strip()
-                if cell.startswith(LOCAL_PREFIXES) and not (ROOT / cell).exists():
-                    missing.append(cell)
+            for path in _index_paths(row):
+                if path.startswith("data/raw/"):
+                    continue  # original recordings are intentionally not committed
+                if "*" in path:
+                    found = any(ROOT.glob(path))
+                else:
+                    found = (ROOT / path).exists()
+                if not found:
+                    missing.append(path)
     assert not missing, f"figure_index.csv references missing paths: {missing}"
 
 
