@@ -57,13 +57,13 @@ The current runner executes model, forward, inverse, and control stages in seque
 ```mermaid
 flowchart LR
   R["Rat wave features<br/>timing scale only"] --> M["E1 · Reduced PDE model"]
-  M -->|synthetic field u(t,y,x)| F["E3 · Forward sensing"]
+  M -->|"synthetic field u(t,y,x)"| F["E3 · Forward sensing"]
   N["CHB-MIT EEG<br/>background noise only"] --> F
   H["Template head operator"] --> F
-  F -->|synthetic sensor data y(t)| I["E4 · Inverse estimate"]
+  F -->|"synthetic sensor data y(t)"| I["E4 · Inverse estimate"]
   I --> C["E5 · Hypothetical numerical control"]
   M --> C
-  E2["E2 · Rat timing summaries"] -. "comparison, not model validation" .-> M
+  E2["E2 · Rat timing summaries"] -.-> M
 ```
 
 The observation model is conceptually **y(t) = H · A · u(t) + ε(t)**: a spatial averaging operator and bipolar lead field map the simulated field to channels, then a selected background-noise segment is added.
