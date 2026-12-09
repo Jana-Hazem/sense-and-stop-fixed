@@ -86,6 +86,33 @@ The 70% value is the project’s selected numerical target for its active-sample
 
 </details>
 
+## Figures: truth vs Method B
+
+Method B is <Method B fits a travelling Gaussian pulse to the synthetic sensor data to estimate the wave’s starting position, speed, and width.>. The figures compare it with the simulated truth at three source scales. All values are from synthetic data.
+
+<p align="center">
+  <img src="results/E4_inversion/figures/fig_3d_truth_vs_B_1e-09.png" width="48%" alt="Truth vs Method B, source scale 1e-09">
+  <img src="results/E4_inversion/figures/fig_3d_truth_vs_B_1e-08.png" width="48%" alt="Truth vs Method B, source scale 1e-08">
+</p>
+<p align="center">
+  <img src="results/E4_inversion/figures/fig_3d_truth_vs_B_1e-07.png" width="48%" alt="Truth vs Method B, source scale 1e-07">
+  <img src="results/E4_inversion/figures/fig_front_position_truth_vs_B.png" width="48%" alt="Front position over time, truth vs Method B">
+</p>
+
+**What they show (approximate readings from the plots, to be replaced by computed metrics):**
+
+| Source scale | Method B peak vs truth peak (about 1.0) | Front position |
+| --- | --- | --- |
+| 1e-09 | about 0.7, underestimates | ahead of truth by about 1 mm at 60 s, about 1.6 mm at 540 s |
+| 1e-08 | about 2.2, overestimates | ahead by about 1 mm throughout |
+| 1e-07 | about 2.2, overestimates | ahead by about 1 mm throughout |
+
+- **Speed is recovered, shape is not.** The front moves at about the right speed (the lines are parallel), but Method B is a thin spike. It lacks the wider pulse, the refractory dip (about −0.3) behind it, and the slow early lobe near x = 0–5 mm.
+- **Amplitude depends on the source scale.** The 1e-08 and 1e-07 results look almost identical, which may indicate saturation. This is unexplained and should be checked.
+- **Constant front offset.** Method B sits a roughly constant distance ahead of the truth. This is about the size of the roughly 20 s onset delay in the truth front, so it may be a timing bias. This is a hypothesis, not a result.
+- **Front definition.** The front is the position of the peak of u, evaluated only where u exceeds 30% of the truth amplitude and for t ≥ 60 s. No front is plotted before 60 s.
+- **Reading relative L2 error.** If relative L2 is defined as ‖û − u‖ / ‖u‖, a value of 1 is what a zero field would score, so the 0.97–1.26 range means the full-field estimate is no better than predicting zero.
+
 ## Quick start
 
 Use Python with NumPy, SciPy, PyYAML, and the other libraries imported by the selected scripts. From the repository root:
