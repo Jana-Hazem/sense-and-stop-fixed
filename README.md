@@ -67,23 +67,22 @@ The observation model is conceptually **y(t) = H · A · u(t) + ε(t)**: a spati
 | Experiment | Tracked result | Interpretation |
 | --- | --- | --- |
 | **E2 · Rat timing** | 39 detected wave rows; 15 selected pre-injection baseline waves across 3 animals | Preliminary, small-sample timing comparison; selection/exclusion provenance still needs review |
-| **E4 · Inversion** | In the saved three-scale run, travelling-pulse speed estimates are near 2.6 mm/min; relative L2 error is **0.97–1.26** | Speed fitting does not mean accurate recovery of the full field; width/amplitude estimates are unstable and free-field inversion is poor |
-| **E5 · Control** | In the saved 2D search, the minimum-energy candidate meeting the chosen 70% target used **g₀ = 3 for 10 s**; post-trigger active-sample suppression was **73.3%**, energy proxy **499.6**, and peak reduction **0.008%** | A narrow, metric-specific result from one configuration; active-sample suppression did not produce a material peak reduction |
+| **E4 · Inversion** | Across three source scales, B_model has median relative L2 **0.20–0.27**, median front-position error **0.12–0.16 mm**, and 9/9 detections per scale | Synthetic, model-informed fits. A_smooth and A_transport_fit have relative L2 0.92–1.00 and detect 1/9 windows; this is not independent validation |
+| **E5 · Control** | Tracked quick-smoke run: a predeclared stripe plan (xc≈14.33 mm, g0≈0.0128 s⁻¹, duration ≈90 s) blocked 27/27 B_model event scenarios under the synthetic evaluation | The no-sensing plan also blocked its tested case; sensing benefit is not established. This is reduced smoke evidence, not a full 2D confirmation |
 | **E6 · Reproducibility** | No clean-checkout pass/fail record is saved | Full reproduction in a clean environment remains unverified |
 
-The E4 record is [here](https://github.com/Jana-Hazem/sense-and-stop-fixed/tree/main/results/E4_inversion/runs/run_20261119T222304Z/). The E5 figures are [here](https://github.com/Jana-Hazem/sense-and-stop-fixed/tree/main/results/E5_control/figures/). See the [figure index](https://github.com/Jana-Hazem/sense-and-stop-fixed/blob/main/results/figure_index.csv).
+The E4 record is [here](https://github.com/Jana-Hazem/sense-and-stop-fixed/tree/main/results/E4_inversion/runs/run_20261119T222304Z/). The tracked E5 quick-smoke record is [here](https://github.com/Jana-Hazem/sense-and-stop-fixed/tree/main/results/E5_control/quick_smoke/run_20261119T221419Zt/); E5 figures are [here](https://github.com/Jana-Hazem/sense-and-stop-fixed/tree/main/results/E5_control/figures/). See the [figure index](https://github.com/Jana-Hazem/sense-and-stop-fixed/blob/main/results/figure_index.csv).
 
 <details>
 <summary><b>How to read the control percentage</b></summary>
 
-The 70% value is the project's selected numerical target for its active-sample suppression metric. It counts samples above the configured activity threshold after the control trigger. It is not a clinical endpoint, and it should not be read as a 70% reduction in peak wave amplitude: the saved run reports only 0.008% peak reduction.
+The control script defines a successful block using both a reduced peak in the protected region (below 10% of the uncontrolled peak) and no surviving wave above the configured final-state threshold. The plotted timing robustness shifts one fixed plan in the synthetic model. Neither metric is a clinical endpoint.
 
 </details>
 
 ## Figures: truth vs Method B
 
-<!-- TODO: replace the sentence below with a precise definition of Method B. -->
-Method B is one of the E4 inversion approaches (see `src/inverse/`). The figures compare it with the simulated truth at three source scales. All values come from synthetic data.
+**Method B_model** is the E4 travelling-pulse reconstruction: it fits a parametric pulse template to synthetic sensor observations, using the PDE model’s pulse shape as a strong prior. The estimates are compared with simulated truth, not a recorded biological CSD event. See the linked E4 run directory for per-window metrics.
 
 <p align="center">
   <img src="results/E4_inversion/figures/fig_3d_truth_vs_B_1e-09.png" width="48%" alt="Truth vs Method B, source scale 1e-09">
@@ -94,19 +93,7 @@ Method B is one of the E4 inversion approaches (see `src/inverse/`). The figures
   <img src="results/E4_inversion/figures/fig_front_position_truth_vs_B.png" width="48%" alt="Front position over time, truth vs Method B">
 </p>
 
-**What they show (approximate readings from the plots, to be replaced by computed metrics):**
-
-| Source scale | Method B peak vs truth peak (about 1.0) | Front position |
-| --- | --- | --- |
-| 1e-09 | about 0.7, underestimates | ahead of truth by about 1 mm at 60 s, about 1.6 mm at 540 s |
-| 1e-08 | about 2.2, overestimates | ahead by about 1 mm throughout |
-| 1e-07 | about 2.2, overestimates | ahead by about 1 mm throughout |
-
-- **Speed is recovered, shape is not.** The front moves at about the right speed (the lines are parallel), but Method B is a thin spike. It lacks the wider pulse, the refractory dip (about −0.3) behind it, and the slow early lobe near x = 0–5 mm.
-- **Amplitude depends on the source scale.** The 1e-08 and 1e-07 results look almost identical, which may indicate saturation. This is unexplained and should be checked.
-- **Constant front offset.** Method B sits a roughly constant distance ahead of the truth. This is about the size of the roughly 20 s onset delay in the truth front, so it may be a timing bias. This is a hypothesis, not a result.
-- **Front definition.** The front is the position of the peak of u, evaluated only where u exceeds 30% of the truth amplitude and for t ≥ 60 s. No front is plotted before 60 s.
-- **Reading relative L2 error.** If relative L2 is defined as ‖û − u‖ / ‖u‖, a value of 1 is what a zero field would score, so the 0.97–1.26 range means the full-field estimate is no better than predicting zero.
+Across the three scales, B_model has median front-position error of **0.12–0.16 mm**, relative L2 error of **0.20–0.27**, and 9/9 detections per scale. These scores describe a synthetic, model-matched setup with a strong pulse-template prior; they do not establish general EEG-to-CSD reconstruction. Other tracked approaches perform substantially worse, so front-location accuracy should not be confused with accurate recovery of the entire field.
 
 ## E5 control figures
 
@@ -184,7 +171,7 @@ It writes `results/E6_reproducibility/run_<timestamp>/record.md` and `record.jso
 | Derived operators and noise arrays | `data/derived/` |
 | Processed rat wave features | `data/s1_waves/` |
 | Saved E4 runs | `results/E4_inversion/runs/` |
-| Saved E5 runs | `results/E5_control/runs/` |
+| Tracked E5 quick-smoke record | `results/E5_control/quick_smoke/run_20261119T221419Zt/` |
 | Local generated pipeline files | `outputs/` (mostly ignored; `CSD_results.zip` is tracked) |
 
 `docs/archive/config_legacy_2026-11-19.yaml` is historical; use the current files listed above. The legacy noise figure describes a different seven-file noise summary and is not the current three-file noise input.
@@ -200,9 +187,10 @@ It writes `results/E6_reproducibility/run_<timestamp>/record.md` and `record.jso
 - **Limited empirical timing data:** the rat timing sample is preliminary and small (3 animals, one recording site per animal, 15 selected baseline waves). Selection and exclusion provenance needs further review.
 - **Noise is not disease data:** CHB-MIT pediatric epilepsy EEG is used only for background noise. It is not CSD or migraine EEG; its slow-drift representation may be limited.
 - **Model scope:** reduced phenomenological dynamics, a flat adult-template forward model, and an effectively one-dimensional planar wave constrain biological and spatial interpretation.
-- **Weak full-field inversion:** near-target speed estimates coexist with high relative L2 error and unstable width/amplitude estimates.
-- **Control metric:** the E5 active-sample target is metric-specific; the saved configuration showed negligible peak reduction. Robustness across configurations has not been established.
-- **Reproducibility:** E6 is pending a documented clean-environment run with software versions, input hashes, and stage outputs.
+- **Model-dependent inversion:** B_model scores well on this synthetic, model-matched field, while other approaches score poorly. Its strong template prior and full-record fit mean this is not independent or causal validation.
+- **Control evidence:** the tracked E5 artifact is a quick-smoke run. Its same-plan no-sensing comparator also blocks its tested case; sensing benefit is not demonstrated. No saved --confirm-2d result is present.
+- **Retrospective estimates:** E4 fits the reconstruction from the full simulated record; limiting later timing calculations to t_obs does not make that fit causal. E5 is retrospective, not an online sensing demonstration.
+- **Reproducibility:** E6 is pending a documented clean-environment run with software versions, input hashes, and stage outputs. E5 metadata records a dirty/unavailable code revision, so the result cannot be reproduced from its saved commit identifier alone.
 - **Release metadata:** the code is MIT-licensed and `CITATION.cff` is filled in, but the author list needs confirmation and no DOI has been issued yet.
 
 </details>
